@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Tổng Quan - CAR RENT{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/tong_quan.css' %}">
+{% endblock %}
+
+{% block content %}
+<div id="view-tong-quan" class="view-section active" style="padding: 0 20px;">
+    <!-- Tab Navigation -->
+    <div class="tab-box">
+        <a href="{% url 'lichxe' %}" class="tab-item {% if active_tab == 'schedule' %}active{% endif %}">
+            <i class="fa-solid fa-calendar-alt"></i> Lịch xe
+        </a>
+        <a href="{% url 'taichinh' %}" class="tab-item {% if active_tab == 'finance' %}active{% endif %}">
+            <i class="fa-solid fa-wallet"></i> Tài chính
+        </a>
+    </div>
+
+    <!-- Tab 2: Lịch xe -->
+    {% if active_tab == 'schedule' %}
+    <div id="tab-schedule" class="tab-content active">
+        <div class="scheduler-toolbar">
+            <div class="scheduler-month-nav">
+                <button class="btn-nav" id="prev-month"><i class="fa-solid fa-chevron-left"></i></button>
+                <h3 id="current-schedule-month">Tháng 01 / 2024</h3>
+                <button class="btn-nav" id="next-month"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+            <div class="scheduler-legend">
+                <span class="legend-item"><span class="legend-box renting"></span> Đang thuê</span>
+                <span class="legend-item"><span class="legend-box upcoming"></span> Sắp trả (< 24h)</span>
+                <span class="legend-item"><span class="legend-box booked"></span> Đặt trước</span>
+                <span class="legend-item"><span class="legend-box overdue"></span> Quá hạn</span>
+                <span class="legend-item"><span class="legend-box maintenance"></span> Bảo trì</span>
+            </div>
+        </div>
+        <div class="scheduler-wrapper" style="background: white; border-radius: 12px; border: 1px solid #e2e8f0; overflow-x: auto;">
+            <div id="fleet-scheduler-grid" class="scheduler-grid">
+                <!-- Injected by JS with real data -->
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Tab 3: Tài chính -->
+    {% if active_tab == 'finance' %}
+    <div id="tab-finance" class="tab-content active">
+        <div class="stats-grid">
+            <div class="stat-card stat-yellow">
+                <div class="stat-title">TỔNG THU</div>
+                <div class="stat-value" id="summary-income">{{ total_revenue|intcomma }} đ</div>
+                <div style="font-size: 11px; color: #94a3b8; margin-top: 5px;">↑ Từ hợp đồng & phụ phí</div>
+                <i class="fa-solid fa-arrow-trend-up stat-icon" style="color: #f59e0b; opacity: 0.2;"></i>
+            </div>
+            <div class="stat-card stat-red">
+                <div class="stat-title">TỔNG CHI</div>
+                <div class="stat-value" id="summary-expense">{{ total_expense|intcomma }} đ</div>
+                <div style="font-size: 11px; color: #94a3b8; margin-top: 5px;">↓ Bảo trì & Vận hành</div>
+                <i class="fa-solid fa-arrow-trend-down stat-icon" style="color: #ef4444; opacity: 0.2;"></i>
+            </div>
+            <div class="stat-card stat-blue">
+                <div class="stat-title">LỢI NHUẬN RÒNG</div>
+                <div class="stat-value" id="summary-profit">{{ net_profit|intcomma }} đ</div>
+                <div style="font-size: 11px; color: #94a3b8; margin-top: 5px;">Sau khi trừ chi phí</div>
+                <i class="fa-solid fa-wallet stat-icon" style="color: #3b82f6; opacity: 0.2;"></i>
+            </div>
+        </div>
+
+        <div class="finance-container">
+            <div class="finance-toolbar">
+                <div class="finance-filter-group" style="display: flex; gap: 10px;">
+                    <select class="finance-select" id="finance-type-select" style="min-width: 150px;">
+                        <option value="all">Tất cả giao dịch</option>
+                        <option value="income">Chỉ khoản thu</option>
+                        <option value="expense">Chỉ khoản chi</option>
+                    </select>
+                    <select class="finance-select" id="finance-time-select" style="min-width: 150px;">
+                        <option value="all">Tất cả thời gian</option>
+                        <option value="today">Hôm nay</option>
+                        <option value="yesterday">Hôm qua</option>
+                        <option value="this_month">Tháng này</option>
+                    </select>
+                </div>
+                <button class="finance-btn-filter"><i class="fa-solid fa-filter"></i> Lọc</button>
+                <button class="finance-btn-reset">Đặt lại</button>
+            </div>
+
+            <div class="attention-table-card" style="margin-top: 0;">
+                <table class="finance-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 120px;">Ngày</th>
+                            <th>Nội dung</th>
+                            <th style="width: 140px; text-align: center;">Thu</th>
+                            <th style="width: 140px; text-align: center;">Chi</th>
+                            <th style="width: 140px; text-align: right;">Số tiền</th>
+                            <th style="width: 150px; padding-left: 20px;">Tham chiếu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tx in transactions %}
+                        <tr class="finance-row" data-type="{{ tx.type }}">
+                            <td class="col-date">{{ tx.date|date:"d/m/Y" }}</td>
+                            <td class="col-content">
+                                <div style="font-weight: 700; color: #1e293b;">{{ tx.title }}</div>
+                                <span class="cat-label">{{ tx.category }}</span>
+                            </td>
+                            <td style="text-align: center;">
+                                {% if tx.income > 0 %}
+                                <div class="cell-income">{{ tx.income|intcomma }}</div>
+                                {% endif %}
+                            </td>
+                            <td style="text-align: center;">
+                                {% if tx.expense > 0 %}
+                                <div class="cell-expense">{{ tx.expense|intcomma }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="col-total">{{ tx.income|default:tx.expense|intcomma }}</td>
+                            <td class="col-ref">
+                                {% if tx.category == 'SỬA CHỮA' %}
+                                <i class="fa-solid fa-car"></i> Xe: {{ tx.ref }}
+                                {% else %}
+                                <a href="{% url 'rentals:detail' tx.ref %}"><i class="fa-solid fa-file-invoice"></i> {{ tx.ref }}</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" style="text-align: center; padding: 50px; color: #94a3b8;">
+                                <i class="fa-solid fa-money-bill-transfer" style="font-size: 40px; display: block; margin-bottom: 10px; opacity: 0.3;"></i>
+                                Chưa có giao dịch tài chính nào được ghi nhận.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+    // Pass real data from Django to JavaScript
+    window.carsData = {{ cars_json|safe }};
+    window.schedulerData = {{ scheduler_events_json|safe }};
+    window.serverToday = "{{ today|date:'Y-m-d' }}"; // Pass server date
+</script>
+<script src="{% static 'js/tong_quan.js' %}"></script>
+{% endblock %}

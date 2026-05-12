@@ -1,0 +1,666 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}Tạo Hợp Đồng Mới - CAR FOR RENT{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/rentals.css' %}">
+<style>
+    #view-tao-hop-dong { margin-top: 20px; padding-bottom: 80px; }
+    .form-card {
+        background: white;
+        padding: 24px;
+        border-radius: 12px;
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+        border-top: 4px solid #e5e7eb;
+        margin-bottom: 25px;
+    }
+    .card-red { border-top-color: #ef4444; }
+    .card-blue { border-top-color: #2563eb; }
+    .card-green { border-top-color: #10b981; }
+    .card-yellow { border-top-color: #f59e0b; }
+    .card-cyan { border-top-color: #0891b2; }
+    
+    .card-title { font-size: 14px; font-weight: 800; margin-bottom: 20px; text-transform: uppercase; }
+    .text-red { color: #ef4444; }
+    .text-blue { color: #1d4ed8; }
+    .text-green { color: #047857; }
+    .text-orange { color: #b45309; }
+    
+    .form-label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 8px; }
+    .form-input {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        outline: none;
+        font-size: 14px;
+    }
+    .form-input:disabled { background: #f8fafc; color: #475569; cursor: not-allowed; }
+    
+    .summary-box { background: #f9fafb; padding: 20px; border-radius: 12px; margin-top: 5px; }
+    .summary-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    
+    /* Tab Styles */
+    .tab-container { display: flex; gap: 5px; border-bottom: 2px solid #e2e8f0; margin-bottom: 25px; }
+    .tab-item {
+        padding: 12px 20px; cursor: pointer; font-weight: 700; color: #64748b;
+        border-bottom: 3px solid transparent; transition: all 0.2s; font-size: 14px;
+        display: flex; align-items: center; gap: 8px;
+    }
+    .tab-item:hover { color: #2563eb; background: #f8fafc; }
+    .tab-item.active { color: #2563eb; border-bottom-color: #2563eb; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th { background: #f8fafc; padding: 12px; font-size: 11px; text-transform: uppercase; color: #64748b; text-align: left; }
+    .data-table td { padding: 12px; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+
+    .table-scroll-area { max-height: 350px; overflow-y: auto; border: 1px solid #f1f5f9; border-radius: 8px; }
+
+    .search-dropdown {
+        position: absolute; top: calc(100% + 5px); left: 0; right: 0; background: white;
+        border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        z-index: 9999; display: none; max-height: 300px; overflow-y: auto;
+        padding: 8px;
+    }
+    .search-dropdown.active { display: block; animation: slideDown 0.2s ease-out; }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    .search-item { 
+        padding: 12px 16px; cursor: pointer; display: flex; flex-direction: column; 
+        border-radius: 8px; transition: all 0.2s; margin-bottom: 2px;
+    }
+    .search-item:hover { background: #eff6ff; color: #2563eb; }
+    .search-item strong { font-size: 15px; font-weight: 700; color: #1e293b; margin-bottom: 2px; }
+    .search-item span { font-size: 13px; color: #64748b; font-weight: 500; }
+    .search-item:hover span { color: #2563eb; }
+
+    /* Chevron style for search inputs */
+    .search-input-wrapper { position: relative; width: 100%; }
+    .search-input-wrapper input { padding-right: 40px; }
+    .search-input-wrapper .chevron-icon { 
+        position: absolute; right: 12px; top: 12px; color: #94a3b8; 
+        pointer-events: none; transition: transform 0.2s;
+    }
+    .search-container.active .chevron-icon { transform: rotate(180deg); }
+
+    /* Unavailable car row */
+    .row-unavailable { background-color: #fff1f2 !important; }
+    .row-unavailable td { color: #e11d48 !important; }
+    .unavailable-badge {
+        background: #ffe4e6; color: #e11d48; padding: 2px 6px;
+        border-radius: 4px; font-size: 11px; font-weight: 700; margin-left: 8px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="view-tao-hop-dong" class="view-section active">
+    <!-- Header -->
+    <div class="view-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+        <div class="view-header-left" style="display: flex; align-items: center; gap: 15px;">
+            <h2 class="section-title" style="margin: 0; font-size: 20px; font-weight: 800;">TẠO HỢP ĐỒNG THUÊ XE MỚI</h2>
+            <span class="badge-cyan" style="background: #ecfeff; color: #0891b2; padding: 4px 12px; border-radius: 6px; font-weight: 700; font-size: 14px;">SOẠN THẢO</span>
+        </div>
+    </div>
+
+    <form id="form-create-contract">
+        <!-- TẦNG 1: THỜI GIAN THUÊ -->
+        <div class="form-card card-red">
+            <h3 class="card-title text-red"><i class="fa-solid fa-clock"></i> THỜI GIAN THUÊ</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+                <div class="form-group">
+                    <label class="form-label">Ngày lập hợp đồng:</label>
+                    <input type="text" class="form-input" value="{% now 'd/m/Y' %}" disabled style="background: #f1f5f9; color: #64748b; font-weight: 700;">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nhận xe <span style="color:red">*</span></label>
+                    <div class="input-with-icon" style="position: relative;">
+                        <input type="text" id="new-contract-start" class="form-input" placeholder="Từ ngày" style="color: #2563eb; font-weight: 700; background: #eff6ff;">
+                        <i class="fa-regular fa-calendar" onclick="openPicker('start')" style="position: absolute; right: 12px; top: 12px; color: #2563eb; cursor: pointer;"></i>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Trả xe (Dự kiến) <span style="color:red">*</span></label>
+                    <div class="input-with-icon" style="position: relative;">
+                        <input type="text" id="new-contract-end" class="form-input" placeholder="Đến ngày" style="color: #ef4444; font-weight: 700; background: #fef2f2;">
+                        <i class="fa-regular fa-calendar" onclick="openPicker('end')" style="position: absolute; right: 12px; top: 12px; color: #ef4444; cursor: pointer; z-index: 10;"></i>
+                    </div>
+                </div>
+                </div>
+            <div style="margin-top: 15px; text-align: right;">
+                <span style="font-size: 13px; font-weight: 700; color: #64748b;">Tổng thời gian: <span id="contract-duration-text" style="color: #ef4444;">0 ngày</span></span>
+            </div>
+        </div>
+
+        <!-- TẦNG 2: THÔNG TIN KHÁCH HÀNG -->
+        <div class="form-card card-blue">
+            <h3 class="card-title text-blue"><i class="fa-solid fa-user"></i> THÔNG TIN KHÁCH HÀNG</h3>
+            <div class="search-container" id="customer-search-container" style="margin-bottom: 20px;">
+                <label class="form-label">Chọn khách hàng (Tìm theo tên hoặc SĐT):</label>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <div class="search-input-wrapper">
+                        <input type="text" id="customer-search-input" class="form-input" placeholder="Nhập tên hoặc SĐT để tìm..." 
+                            oninput="handleSearchInput('customer', this.value, 'customer-dropdown')"
+                            onfocus="handleSearchInput('customer', this.value, 'customer-dropdown')"
+                            onclick="handleSearchInput('customer', this.value, 'customer-dropdown')">
+                        <i class="fa-solid fa-chevron-down chevron-icon"></i>
+                    </div>
+                    <button id="btn-clear-customer" class="btn-action-delete" type="button" onclick="clearCustomer()" style="display: none; height: 42px; width: 42px; border: none; background: #fee2e2; color: #ef4444; border-radius: 8px; flex-shrink: 0;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div id="customer-dropdown" class="search-dropdown"></div>
+                <input type="hidden" id="selected-customer-id">
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                <div class="form-group">
+                    <label class="form-label">Họ tên <span style="color:red">*</span></label>
+                    <input type="text" id="new-contract-name" class="form-input" style="font-weight: 800; color: #1e293b;">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Số điện thoại <span style="color:red">*</span></label>
+                    <input type="text" id="new-contract-phone" class="form-input" style="font-weight: 700;">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Số CMND / CCCD <span style="color:red">*</span></label>
+                    <input type="text" id="new-contract-cccd" class="form-input">
+                </div>
+            </div>
+        </div>
+
+        <!-- TẦNG 3: CHỌN XE & TỔNG TIỀN -->
+        <div class="form-card card-green">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3 class="card-title text-green" style="margin: 0;"><i class="fa-solid fa-car"></i> DANH SÁCH XE THUÊ</h3>
+                <div class="search-container" id="car-search-wrapper" style="width: 350px;">
+                    <label class="form-label">Tìm xe (Tên / Biển số):</label>
+                    <div class="search-input-wrapper">
+                        <input type="text" id="car-search-input-create" class="form-input" placeholder="--chọn xe--" 
+                            oninput="handleSearchInput('car', this.value, 'car-dropdown')"
+                            onfocus="handleSearchInput('car', this.value, 'car-dropdown')"
+                            onclick="handleSearchInput('car', this.value, 'car-dropdown')">
+                        <i class="fa-solid fa-chevron-down chevron-icon"></i>
+                    </div>
+                    <div id="car-dropdown" class="search-dropdown"></div>
+                </div>
+            </div>
+            
+            <div class="table-scroll-area">
+                <table class="data-table">
+                    <thead style="position: sticky; top: 0; z-index: 10; background: #f8fafc;">
+                        <tr><th>Tên xe</th><th>Biển số</th><th style="text-align: right;">Giá/Ngày</th><th style="text-align: center;">Xoá</th></tr>
+                    </thead>
+                    <tbody id="selected-cars-list-body">
+                        <tr id="empty-car-row"><td colspan="4" style="text-align: center; padding: 40px; color: #94a3b8; font-style: italic;">Chưa chọn xe nào</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="summary-box" style="margin-top: 20px; display: flex; justify-content: flex-end; align-items: center; gap: 15px;">
+                <span style="font-weight: 700; color: #374151; font-size: 15px;">TỔNG TIỀN THUÊ (Dự kiến):</span>
+                <span style="font-weight: 900; color: #0d9488; font-size: 20px;"><span id="display-total-price">0</span> đ</span>
+            </div>
+        </div>
+
+        <!-- TẦNG 4: TIỀN TẠM ỨNG & NÚT LƯU -->
+        <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 25px;">
+            <div class="form-card card-yellow">
+                <h3 class="card-title text-orange"><i class="fa-solid fa-coins"></i> TIỀN TẠM ỨNG (LÚC LẬP HĐ)</h3>
+                <div class="summary-box">
+                    <div class="summary-row">
+                        <label class="form-label" style="margin: 0; font-weight: 700; color: #2563eb; font-size: 15px;">KHÁCH ĐƯA TRƯỚC:</label>
+                        <div style="flex-grow: 1; text-align: right;">
+                            <input type="text" id="new-contract-prepaid" class="form-input currency-input" style="width: 180px; text-align: right; border-color: #2563eb; font-weight: 800; color: #2563eb; font-size: 18px;" placeholder="0">
+                            <div class="limit-warning" style="display:none; color:#ef4444; font-size:11px; margin-top:4px; font-weight:600;">
+                                <i class="fa-solid fa-circle-exclamation"></i> Số tiền tối đa 8 số
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 15px; border-top: 1px dashed #e2e8f0; padding-top: 15px; display: flex; flex-direction: column; gap: 10px;">
+                        <!-- Dòng: Khách phải trả thêm -->
+                        <div id="row-tra-them" class="summary-row" style="margin: 0; display: none;">
+                            <span style="font-size: 13px; font-weight: 600; color: #64748b;"><i class="fa-solid fa-arrow-right" style="color:#ef4444;"></i> Khách phải trả thêm:</span>
+                            <span id="display-tra-them" style="font-weight: 900; font-size: 18px; color: #ef4444;">0 đ</span>
+                        </div>
+                        <!-- Dòng: Phải trả lại khách -->
+                        <div id="row-tra-lai" class="summary-row" style="margin: 0; display: none;">
+                            <span style="font-size: 13px; font-weight: 600; color: #64748b;"><i class="fa-solid fa-arrow-left" style="color:#10b981;"></i> Phải trả lại khách:</span>
+                            <span id="display-tra-lai" style="font-weight: 900; font-size: 18px; color: #10b981;">0 đ</span>
+                        </div>
+                        <!-- Dòng: Đã đủ -->
+                        <div id="row-du-tien" class="summary-row" style="margin: 0; display: none;">
+                            <span style="font-size: 13px; font-weight: 600; color: #64748b;"><i class="fa-solid fa-check-circle" style="color:#64748b;"></i> Tình trạng:</span>
+                            <span style="font-weight: 800; font-size: 15px; color: #64748b;">Đã đủ tiền thuê ✓</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 15px; margin-top: 30px;">
+                    <button class="btn-primary" type="button" style="background: #f59e0b; color: white; border: none; padding: 15px; border-radius: 10px; font-weight: 800; cursor: pointer;" onclick="saveNewContract('Đặt trước')">
+                        <i class="fa-solid fa-bookmark"></i> ĐẶT TRƯỚC
+                    </button>
+                    <button class="btn-primary" type="button" style="background: #059669; color: white; border: none; padding: 15px; border-radius: 10px; font-weight: 800; cursor: pointer;" onclick="saveNewContract('Đang thuê')">
+                        <i class="fa-solid fa-save"></i> LƯU HỢP ĐỒNG
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-card card-cyan">
+                <h3 class="card-title text-cyan"><i class="fa-solid fa-info-circle"></i> LƯU Ý TÀI CHÍNH</h3>
+                <ul style="font-size: 14px; color: #475569; line-height: 1.8; padding-left: 20px;">
+                    <li>Khoản <strong>Tiền tạm ứng</strong> thu bây giờ sẽ được tự động ghi nhận là giao dịch đầu tiên.</li>
+                    <li>Có thể ghi chú cho lần thu này sau khi hợp đồng được khởi tạo thành công.</li>
+                    <li>Cần đảm bảo tổng tiền thuê đã được tính đúng trước khi nhận tiền của khách.</li>
+                </ul>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const API_URLS = {
+        SEARCH_CUSTOMERS: "{% url 'rentals:search_customers' %}",
+        SEARCH_CARS: "{% url 'rentals:search_cars' %}",
+        VALIDATE_CARS: "{% url 'rentals:validate_cars' %}",
+        SAVE_CONTRACT: "{% url 'rentals:save_contract' %}",
+        SAVE_CUSTOMER: "{% url 'rentals:save_customer' %}"
+    };
+    const CSRF_TOKEN = "{{ csrf_token }}";
+    const STORAGE_KEY = 'draft_contract_v2';
+    let selectedCars = [];
+    let fpStart, fpEnd;
+    let isDirty = false;
+
+    function markAsDirty() {
+        if (!isDirty) {
+            console.log("Form is now dirty");
+            isDirty = true;
+        }
+        saveFormState();
+    }
+
+    function saveFormState() {
+        const state = {
+            id: document.getElementById('selected-customer-id').value,
+            cInput: document.getElementById('customer-search-input').value,
+            name: document.getElementById('new-contract-name').value,
+            phone: document.getElementById('new-contract-phone').value,
+            cccd: document.getElementById('new-contract-cccd').value,
+            start: document.getElementById('new-contract-start').value,
+            end: document.getElementById('new-contract-end').value,
+            prepaid: document.getElementById('new-contract-prepaid').value,
+            cars: selectedCars,
+            dirty: isDirty
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function loadFormState() {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return;
+        try {
+            const s = JSON.parse(saved);
+            if (!s.dirty) return;
+
+            document.getElementById('selected-customer-id').value = s.id || "";
+            document.getElementById('customer-search-input').value = s.cInput || "";
+            document.getElementById('new-contract-name').value = s.name || "";
+            document.getElementById('new-contract-phone').value = s.phone || "";
+            document.getElementById('new-contract-cccd').value = s.cccd || "";
+            document.getElementById('new-contract-start').value = s.start || "";
+            document.getElementById('new-contract-end').value = s.end || "";
+            document.getElementById('new-contract-prepaid').value = s.prepaid || "";
+            
+            selectedCars = s.cars || [];
+            isDirty = s.dirty || false;
+
+            if (s.id) document.getElementById('btn-clear-customer').style.display = 'inline-flex';
+
+            renderSelectedCars();
+            if (s.start && fpStart) fpStart.setDate(s.start, false);
+            if (s.end && fpEnd) fpEnd.setDate(s.end, false);
+            calculateTotal();
+            updatePaidSummary();
+        } catch (e) {
+            console.error("Load state error", e);
+        }
+    }
+
+    function formatCurrency(v) { if (!v) return "0"; return new Intl.NumberFormat('vi-VN').format(v); }
+    function parseCurrency(str) { if (!str) return 0; return parseInt(str.toString().replace(/[^\d]/g, '')) || 0; }
+
+    function switchTab(e, tabId) {
+        document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+        document.getElementById(tabId).classList.add('active');
+    }
+
+    function openPicker(type) { if(type==='start') fpStart.open(); else fpEnd.open(); }
+
+    function handleSearchInput(type, query, dropdownId) {
+        let url = type === 'customer' ? API_URLS.SEARCH_CUSTOMERS : API_URLS.SEARCH_CARS;
+        url += `?q=${encodeURIComponent(query)}`;
+        if (type === 'car') {
+            const startStr = document.getElementById('new-contract-start').value;
+            const endStr = document.getElementById('new-contract-end').value;
+            if (!startStr || !endStr) {
+                renderDropdown(type, [], dropdownId, "Bà vui lòng chọn Ngày Nhận và Trả xe trước nhé!");
+                return;
+            }
+            url += `&start=${formatDateForServer(startStr)}&end=${formatDateForServer(endStr)}`;
+        }
+        fetch(url).then(r => r.json()).then(data => { if (data.success) renderDropdown(type, data.results, dropdownId); });
+    }
+
+    function renderDropdown(type, results, dropdownId, emptyMsg = "Không thấy kết quả") {
+        const dropdown = document.getElementById(dropdownId);
+        dropdown.classList.add('active');
+        if (results.length === 0) { 
+            dropdown.innerHTML = `<div style="padding:15px; text-align:center; color:#94a3b8; font-size:13px; font-style:italic;">${emptyMsg}</div>`; 
+            return; 
+        }
+        dropdown.innerHTML = results.map(item => {
+            if (type === 'customer') {
+                return `<div class="search-item" onclick='selectCustomer(${JSON.stringify(item)})'>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <strong style="white-space: nowrap;">${item.name}</strong>
+                                <span style="color: #64748b; font-size: 13px;">${item.phone} — ${item.cccd}</span>
+                            </div>
+                        </div>`;
+            } else {
+                return `<div class="search-item" onclick='selectCar(${JSON.stringify(item)})'>
+                            <strong>${item.name} - ${item.plate}</strong>
+                            <span>${formatCurrency(item.price)} đ/ngày - ${item.seats} chỗ</span>
+                        </div>`;
+            }
+        }).join('');
+    }
+
+    function selectCustomer(c) {
+        document.getElementById('selected-customer-id').value = c.id;
+        document.getElementById('customer-search-input').value = c.name;
+        document.getElementById('new-contract-name').value = c.name;
+        document.getElementById('new-contract-phone').value = c.phone;
+        document.getElementById('new-contract-cccd').value = c.cccd || "";
+        document.getElementById('customer-dropdown').classList.remove('active');
+        document.getElementById('btn-clear-customer').style.display = 'inline-flex';
+        markAsDirty();
+    }
+
+    function clearCustomer() {
+        document.getElementById('selected-customer-id').value = "";
+        document.getElementById('customer-search-input').value = "";
+        document.getElementById('new-contract-name').value = "";
+        document.getElementById('new-contract-phone').value = "";
+        document.getElementById('new-contract-cccd').value = "";
+        document.getElementById('btn-clear-customer').style.display = 'none';
+        markAsDirty();
+    }
+
+    function selectCar(c) {
+        if (selectedCars.some(car => car.plate === c.plate)) return alert('Xe này đã chọn rồi bà!');
+        selectedCars.push({ id: c.plate, plate: c.plate, name: c.name, price: c.price });
+        renderSelectedCars();
+        document.getElementById('car-search-input-create').value = "";
+        document.getElementById('car-dropdown').classList.remove('active');
+        calculateTotal();
+        markAsDirty();
+    }
+
+    let unavailablePlates = [];
+    function validateSelectedCars() {
+        const startStr = document.getElementById('new-contract-start').value;
+        const endStr = document.getElementById('new-contract-end').value;
+        if (!startStr || !endStr || selectedCars.length === 0) {
+            unavailablePlates = [];
+            renderSelectedCars();
+            return;
+        }
+
+        fetch(API_URLS.VALIDATE_CARS, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+            body: JSON.stringify({
+                plates: selectedCars.map(c => c.plate),
+                start: formatDateForServer(startStr),
+                end: formatDateForServer(endStr)
+            })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                unavailablePlates = data.unavailable || [];
+                renderSelectedCars();
+                saveFormState();
+            }
+        });
+    }
+
+    function removeCar(idx) { selectedCars.splice(idx, 1); renderSelectedCars(); calculateTotal(); markAsDirty(); }
+
+    function renderSelectedCars() {
+        const body = document.getElementById('selected-cars-list-body');
+        document.getElementById('empty-car-row').style.display = selectedCars.length ? 'none' : 'table-row';
+        body.querySelectorAll('tr:not(#empty-car-row)').forEach(r => r.remove());
+        selectedCars.forEach((c, i) => {
+            const isUnavailable = unavailablePlates.includes(c.plate);
+            const tr = document.createElement('tr');
+            if (isUnavailable) tr.className = "row-unavailable";
+            
+            tr.innerHTML = `<td style="font-weight:600;">
+                                ${c.name}
+                                ${isUnavailable ? '<span class="unavailable-badge">LỊCH BẬN</span>' : ''}
+                            </td>
+                            <td>${c.plate}</td>
+                            <td style="text-align:right; font-weight:800; color:#0d9488;">${formatCurrency(c.price)} đ</td>
+                            <td style="text-align:center;"><i class="fa-solid fa-trash" onclick="removeCar(${i})" style="color:#ef4444; cursor:pointer;"></i></td>`;
+            body.appendChild(tr);
+        });
+    }
+
+    function calculateTotal() {
+        const sVal = document.getElementById('new-contract-start').value;
+        const eVal = document.getElementById('new-contract-end').value;
+        const wrap = document.getElementById('car-search-wrapper');
+        
+        if (!sVal || !eVal) { 
+            wrap.style.opacity = "0.5"; 
+            wrap.style.pointerEvents = "none"; 
+            return; 
+        }
+        
+        // Re-enable car search when both dates are selected
+        wrap.style.opacity = "1";
+        wrap.style.pointerEvents = "auto";
+        
+        const s = parseDate(sVal); const e = parseDate(eVal);
+        const diffMs = e - s;
+        if (diffMs <= 0) {
+            alert('Lỗi: Ngày trả xe phải lớn hơn ngày nhận xe!');
+            document.getElementById('new-contract-end').value = "";
+            return;
+        }
+        
+        const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24)) || 1;
+        document.getElementById('contract-duration-text').innerText = days + ' ngày';
+        
+        const total = selectedCars.reduce((sum, c) => sum + parseInt(c.price), 0) * days;
+        document.getElementById('display-total-price').innerText = formatCurrency(total);
+        updatePaidSummary();
+        validateSelectedCars();
+        markAsDirty();
+    }
+
+    function updatePaidSummary() {
+        const total = parseCurrency(document.getElementById('display-total-price').innerText);
+        const prepaid = parseCurrency(document.getElementById('new-contract-prepaid').value);
+        const diff = total - prepaid;
+
+        const rowThem = document.getElementById('row-tra-them');
+        const rowLai  = document.getElementById('row-tra-lai');
+        const rowDu   = document.getElementById('row-du-tien');
+        const elThem  = document.getElementById('display-tra-them');
+        const elLai   = document.getElementById('display-tra-lai');
+
+        // Hide all first
+        rowThem.style.display = 'none';
+        rowLai.style.display  = 'none';
+        rowDu.style.display   = 'none';
+
+        if (diff > 0) {
+            elThem.innerText = formatCurrency(diff) + ' đ';
+            rowThem.style.display = 'flex';
+        } else if (diff < 0) {
+            elLai.innerText = formatCurrency(Math.abs(diff)) + ' đ';
+            rowLai.style.display = 'flex';
+        } else if (total > 0) {
+            rowDu.style.display = 'flex';
+        }
+    }
+
+    function saveNewContract(trang_thai) {
+        const payload = {
+            trang_thai,
+            customer_name: document.getElementById('new-contract-name').value.trim(),
+            customer_phone: document.getElementById('new-contract-phone').value.trim(),
+            customer_cccd: document.getElementById('new-contract-cccd').value.trim(),
+            customer_id: document.getElementById('selected-customer-id').value,
+            start_date: formatDateForServer(document.getElementById('new-contract-start').value),
+            end_date: formatDateForServer(document.getElementById('new-contract-end').value),
+            tien_tra_truoc: parseCurrency(document.getElementById('new-contract-prepaid').value),
+            tong_tien: parseCurrency(document.getElementById('display-total-price').innerText),
+            cars: selectedCars.map(c => c.plate)
+        };
+        if (!payload.customer_name || !payload.start_date) return alert('Vui lòng nhập đầy đủ các thông tin bắt buộc!');
+        if (!selectedCars.length) return alert('Vui lòng chọn ít nhất một xe!');
+        
+        if (unavailablePlates.length > 0) {
+            return alert('Có xe đang bị trùng lịch trong khoảng thời gian này (màu đỏ). Bà vui lòng kiểm tra lại nhé!');
+        }
+        
+        fetch(API_URLS.SAVE_CONTRACT, {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
+            body: JSON.stringify(payload)
+        }).then(r => r.json()).then(data => {
+            if (data.success) { 
+                isDirty = false;
+                localStorage.removeItem(STORAGE_KEY);
+                alert('Lưu hợp đồng thành công!'); 
+                window.location.href = "{% url 'rentals:list' %}"; 
+            }
+            else alert('Lỗi: ' + data.error);
+        });
+    }
+
+    function parseDate(str) {
+        if (!str) return new Date();
+        const d = str.split('/'); 
+        return new Date(d[2], d[1]-1, d[0]);
+    }
+    function formatDateForServer(str) {
+        if (!str) return "";
+        const d = str.split('/');
+        return `${d[2]}-${d[1]}-${d[0]}`;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof flatpickr !== 'undefined') {
+            const cfg = { 
+                enableTime: false, 
+                dateFormat: "d/m/Y", 
+                minDate: "today", 
+                locale: "vn", 
+                onChange: calculateTotal,
+                allowInput: false,
+                clickOpens: true
+            };
+            fpStart = flatpickr("#new-contract-start", {
+                ...cfg,
+                onChange: (selectedDates) => {
+                    if (selectedDates[0]) {
+                        // Khóa toàn bộ ngày đã chọn và các ngày trước đó
+                        // Thiết lập minDate là ngày hôm sau (00:00)
+                        let minReturn = new Date(selectedDates[0]);
+                        minReturn.setDate(minReturn.getDate() + 1);
+                        minReturn.setHours(0, 0, 0, 0);
+                        fpEnd.set('minDate', minReturn);
+                    }
+                    calculateTotal();
+                }
+            });
+            fpEnd = flatpickr("#new-contract-end", cfg);
+        }
+        document.querySelectorAll('.currency-input').forEach(i => {
+            i.oninput = (e) => {
+                markAsDirty();
+                let v = e.target.value.replace(/[^\d]/g, '');
+                
+                const warningEl = e.target.parentElement.querySelector('.limit-warning');
+                if (v.length > 8) {
+                    v = v.slice(0, 8);
+                    if (warningEl) warningEl.style.display = 'block';
+                    e.target.style.borderColor = '#ef4444';
+                } else {
+                    if (warningEl) warningEl.style.display = 'none';
+                    e.target.style.borderColor = (e.target.id === 'new-contract-prepaid' ? '#2563eb' : '');
+                }
+
+                e.target.value = v ? formatCurrency(v) : '';
+                updatePaidSummary();
+            };
+        });
+
+        // Add confirmation to sidebar links if dirty
+        const navCreate = document.getElementById('nav-create-contract');
+        const navLogout = document.getElementById('nav-logout');
+
+        const guard = (e, msg) => {
+            if (isDirty) {
+                e.preventDefault();
+                const targetUrl = e.currentTarget.href;
+                showConfirm(msg || "Bạn chưa lưu thông tin, có muốn thoát?", () => {
+                    isDirty = false;
+                    localStorage.removeItem(STORAGE_KEY);
+                    window.location.href = targetUrl;
+                });
+                return false;
+            }
+        };
+
+        if (navCreate) navCreate.onclick = (e) => guard(e);
+        if (navLogout) navLogout.onclick = (e) => guard(e);
+
+        window.addEventListener('beforeunload', (e) => {
+            if (isDirty) {
+                e.preventDefault();
+                e.returnValue = 'Bạn chưa lưu thông tin, có muốn thoát?';
+            }
+        });
+
+        loadFormState();
+
+        document.querySelectorAll('.form-input:not(#customer-search-input):not(#car-search-input-create)').forEach(el => {
+            el.addEventListener('input', markAsDirty);
+        });
+
+        document.addEventListener('click', e => { 
+            if (!e.target.closest('.search-container')) {
+                document.querySelectorAll('.search-dropdown').forEach(d => d.classList.remove('active'));
+                document.querySelectorAll('.search-container').forEach(c => c.classList.remove('active'));
+            }
+        });
+        document.querySelectorAll('.search-container input').forEach(input => {
+            input.onfocus = () => input.closest('.search-container').classList.add('active');
+        });
+    });
+</script>
+{% endblock %}

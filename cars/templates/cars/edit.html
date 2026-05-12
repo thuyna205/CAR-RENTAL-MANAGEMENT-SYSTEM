@@ -1,0 +1,739 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}Chi Tiết & Quản Trị Xe - CAR RENT{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/QuanLyXe.css' %}">
+<style>
+    header {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    /* Custom Scrollable Dropdown (Local Override) */
+    .custom-dropdown { position: relative; width: 100%; }
+    .custom-dropdown-toggle {
+        padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px;
+        font-size: 14px; color: #374151; background: #fff; cursor: pointer;
+        display: flex; justify-content: space-between; align-items: center;
+        transition: all 0.2s; height: 40px; user-select: none;
+    }
+    .custom-dropdown-toggle:after { content: "\25bc"; font-size: 10px; color: #9ca3af; transition: transform 0.2s; }
+    .custom-dropdown.active .custom-dropdown-toggle { border-color: #008767 !important; box-shadow: 0 0 0 3px rgba(0, 135, 103, 0.1); }
+    .custom-dropdown.active .custom-dropdown-toggle:after { transform: rotate(180deg); }
+    .custom-dropdown-menu {
+        position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+        background: #fff; border: 1px solid #d1d5db; border-radius: 8px;
+        z-index: 9999; display: none; max-height: 200px; overflow-y: auto;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+    .custom-dropdown.active .custom-dropdown-menu { display: block; animation: dropdownFadeIn 0.2s ease-out; }
+    @keyframes dropdownFadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+    .custom-dropdown-item { padding: 10px 14px; font-size: 14px; color: #374151; cursor: pointer; transition: background 0.2s; }
+    .custom-dropdown-item:hover { background: #f0fdfa; color: #008767; }
+    .custom-dropdown-item.selected { background: #ecfdf5; color: #008767; font-weight: 700; }
+    .custom-dropdown-item.hidden { display: none; }
+    .custom-dropdown.input-error .custom-dropdown-toggle { border-color: #ef4444 !important; }
+    .required-dot {
+        color: #ef4444;
+        margin-left: 2px;
+        font-weight: bold;
+    }
+    .error-msg { color: #ef4444; font-size: 11px; margin-top: 4px; display: none; font-weight: 500; }
+    .input-error { border-color: #ef4444 !important; }
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="view-section active">
+    <!-- Compact Sticky Tab Bar -->
+    <div class="sticky-header-container" style="padding: 10px 0; background: #f8fafc; z-index: 100; margin-bottom: 0;">
+        <div class="preview-tabs" style="margin-bottom: 0; align-items: center; justify-content: space-between; border-bottom: 2px solid #e2e8f0;">
+            <div style="display: flex; align-items: center; gap: 20px;">
+                <a href="{% url 'cars:list' %}" class="btn-back-to-list" style="font-size: 20px; color: #64748b; padding-right: 15px; border-right: 1px solid #e2e8f0; text-decoration: none;">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                <div class="preview-tab active" onclick="switchPreviewTab('info', this)" style="margin-bottom: -2px; cursor: pointer;">
+                    <i class="fa-solid fa-circle-info"></i> Thông tin chi tiết
+                </div>
+                <div class="preview-tab" onclick="switchPreviewTab('expenses', this)" style="margin-bottom: -2px; cursor: pointer;">
+                    <i class="fa-solid fa-gas-pump"></i> Lịch sử Bảo trì & Chi phí
+                </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 12px; padding-bottom: 5px;">
+                <span id="display-car-id-header" style="background: #f1f5f9; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 800; color: #475569; border: 1px solid #e2e8f0;">{{ car.bien_so }}</span>
+                <div id="car-header-badge" class="car-badge-status {% if car.trang_thai == 'Sẵn sàng' %}badge-status-green{% elif car.trang_thai == 'Bảo trì' %}badge-status-yellow{% else %}badge-status-red{% endif %}" style="font-size: 13px; padding: 6px 15px; font-weight: 800; border-radius: 8px;">{{ car.trang_thai }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-page-card" style="margin-top: 20px; border-top-left-radius: 0; border-top-right-radius: 0;">
+        <!-- TAB 1: INFORMATION -->
+        <div id="tab-info" class="tab-pane active">
+            <form id="edit-car-form" class="standard-form" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="is_edit" value="true">
+                <input type="hidden" name="original_bien_so" value="{{ car.bien_so }}">
+                <div class="form-section" style="margin-bottom: 25px;">
+                    <div class="form-grid grid-3">
+                        <div class="form-group">
+                            <label for="edit-car-brand" style="font-weight: 700; color: var(--primary-color);">Hãng Xe <span class="required-dot">*</span></label>
+                            <div class="custom-dropdown" id="brand-custom-dropdown">
+                                <div class="custom-dropdown-toggle">-- Chọn Hãng Xe --</div>
+                                <div class="custom-dropdown-menu">
+                                    {% for hx in hang_xe_list %}
+                                    <div class="custom-dropdown-item {% if car.loai_xe.hang_xe.ma_hang == hx.ma_hang %}selected{% endif %}" data-value="{{ hx.ma_hang }}">{{ hx.ten_hang }}</div>
+                                    {% endfor %}
+                                </div>
+                                <input type="hidden" name="brand" id="edit-car-brand" value="{{ car.loai_xe.hang_xe.ma_hang }}" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-car-name" style="font-weight: 700; color: var(--primary-color);">Loại Xe <span class="required-dot">*</span></label>
+                            <div class="custom-dropdown" id="model-custom-dropdown">
+                                <div class="custom-dropdown-toggle">-- Chọn Loại Xe --</div>
+                                <div class="custom-dropdown-menu">
+                                    {% for lx in loai_xe_list %}
+                                    <div class="custom-dropdown-item {% if car.loai_xe.ma_loai == lx.ma_loai %}selected{% endif %}" 
+                                         data-value="{{ lx.ma_loai }}" 
+                                         data-brand="{{ lx.hang_xe.ma_hang }}" 
+                                         data-style="{{ lx.kieu_xe.ma_kieu }}" 
+                                         data-seats="{{ lx.so_cho_ngoi }}">{{ lx.ten_loai }}</div>
+                                    {% endfor %}
+                                </div>
+                                <input type="hidden" name="loai_xe" id="edit-car-name" value="{{ car.loai_xe.ma_loai }}" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-car-plate" style="font-weight: 700; color: var(--primary-color);">Biển Số Xe <span class="required-dot">*</span></label>
+                            <input type="text" id="edit-car-plate" name="bien_so" 
+                                style="{% if has_contracts %}background: #f1f5f9; color: #64748b; cursor: not-allowed;{% else %}background: #fff; color: #1e293b;{% endif %} font-weight: 800; border: 1px solid #cbd5e1;" 
+                                value="{{ car.bien_so }}" 
+                                {% if has_contracts %}readonly title="Xe đã có hợp đồng, không thể sửa biển số"{% endif %}>
+                            {% if has_contracts %}
+                            <div style="font-size: 11px; color: #ef4444; margin-top: 4px; font-weight: 600;">
+                                <i class="fa-solid fa-lock"></i> Xe đã có hợp đồng thuê, không thể đổi biển số.
+                            </div>
+                            {% else %}
+                            <div style="font-size: 11px; color: #64748b; margin-top: 4px;">
+                                <i class="fa-solid fa-pen-to-square"></i> Bạn có thể thay đổi biển số cho xe này.
+                            </div>
+                            {% endif %}
+                            <div id="plate-error" class="error-msg">Biển số xe đã tồn tại.</div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="edit-car-year" style="font-weight: 700; color: var(--primary-color);">Năm Sản Xuất <span class="required-dot">*</span></label>
+                            <div class="custom-dropdown" id="year-custom-dropdown">
+                                <div class="custom-dropdown-toggle">-- Chọn Năm --</div>
+                                <div class="custom-dropdown-menu">
+                                    {% for y in year_range %}
+                                    <div class="custom-dropdown-item {% if car.nam_san_xuat == y %}selected{% endif %}" data-value="{{ y|stringformat:"d" }}">{{ y|stringformat:"d" }}</div>
+                                    {% endfor %}
+                                </div>
+                                <input type="hidden" name="nam_san_xuat" id="edit-car-year" value="{{ car.nam_san_xuat|stringformat:"d" }}" required>
+                            </div>
+                            <div id="year-error" class="error-msg">Vui lòng chọn năm sản xuất.</div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-car-color" style="font-weight: 700; color: var(--primary-color);">Màu Xe <span class="required-dot">*</span></label>
+                            <div class="custom-dropdown" id="color-custom-dropdown">
+                                <div class="custom-dropdown-toggle">-- Chọn Màu --</div>
+                                <div class="custom-dropdown-menu">
+                                    {% for ms in mau_sac_list %}
+                                    <div class="custom-dropdown-item {% if car.mau_sac.ma_mau == ms.ma_mau %}selected{% endif %}" data-value="{{ ms.ma_mau }}">{{ ms.ten_mau }}</div>
+                                    {% endfor %}
+                                </div>
+                                <input type="hidden" name="mau_sac" id="edit-car-color" value="{{ car.mau_sac.ma_mau }}" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-car-seats" style="font-weight: 700; color: var(--primary-color);">Số Chỗ</label>
+                            <input type="number" id="edit-car-seats" readonly style="background-color:#e2e8f0; cursor:not-allowed; color: #2563eb; font-weight: 800;" value="{{ car.loai_xe.so_cho_ngoi }}">
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-car-type" style="font-weight: 700; color: var(--primary-color);">Kiểu Dáng <span class="required-dot">*</span></label>
+                            <div class="custom-dropdown" id="style-custom-dropdown">
+                                <div class="custom-dropdown-toggle">-- Chọn Kiểu Dáng --</div>
+                                <div class="custom-dropdown-menu">
+                                    {% for kx in kieu_xe_list %}
+                                    <div class="custom-dropdown-item {% if car.kieu_xe.ma_kieu == kx.ma_kieu %}selected{% endif %}" data-value="{{ kx.ma_kieu }}">{{ kx.ten_kieu }}</div>
+                                    {% endfor %}
+                                </div>
+                                <input type="hidden" name="kieu_xe" id="edit-car-type" value="{{ car.kieu_xe.ma_kieu }}" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-car-country" style="font-weight: 700; color: var(--primary-color);">Xuất Xứ (Từ Hãng)</label>
+                            <input type="text" id="edit-car-country" readonly style="background-color:#e2e8f0; cursor:not-allowed;" value="{{ car.loai_xe.hang_xe.quoc_gia.ten_quoc_gia }}">
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-car-price" style="font-weight: 700; color: var(--primary-color);">Giá thuê ngày (VNĐ) <span class="required-dot">*</span></label>
+                            <input type="text" id="edit-car-price" name="gia_thue_ngay" style="font-weight: 800; color: #2563eb;" value="{{ car.gia_thue_ngay|stringformat:"d" }}" required>
+                            <div id="price-error" class="error-msg">Giá thuê ngày phải lớn hơn 0</div>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top: 20px;">
+                        <label for="edit-car-status" style="font-weight: 700; color: var(--primary-color);">Trạng Thái Hoạt Động</label>
+                        <div class="custom-dropdown" id="status-custom-dropdown">
+                            <div class="custom-dropdown-toggle">{{ car.trang_thai }}</div>
+                            <div class="custom-dropdown-menu">
+                                <div class="custom-dropdown-item {% if car.trang_thai == 'Sẵn sàng' %}selected{% endif %}" data-value="Sẵn sàng">Sẵn sàng</div>
+                                <div class="custom-dropdown-item {% if car.trang_thai == 'Đang thuê' %}selected{% endif %}" data-value="Đang thuê">Đang sử dụng (Đang thuê)</div>
+                                <div class="custom-dropdown-item {% if car.trang_thai == 'Bảo trì' %}selected{% endif %}" data-value="Bảo trì">Đang bảo trì</div>
+                                <div class="custom-dropdown-item {% if car.trang_thai == 'Ngừng hoạt động' %}selected{% endif %}" data-value="Ngừng hoạt động">Ngừng hoạt động</div>
+                            </div>
+                            <input type="hidden" name="trang_thai" id="edit-car-status" value="{{ car.trang_thai }}">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions-bar" style="justify-content: space-between;">
+                    <button type="button" class="btn-secondary" onclick="if(confirm('Bạn chưa lưu thông tin, có muốn hủy?')) window.location.href='{% url 'cars:list' %}'" style="padding: 0 30px; height: 50px;">
+                        <i class="fa-solid fa-xmark"></i> Hủy thay đổi
+                    </button>
+                    <div style="display: flex; gap: 15px;">
+                        <button type="button" class="btn-card-action btn-del" onclick="deleteCurrentCar('{{ car.bien_so }}')" style="padding: 0 20px; height: 40px; font-size: 13px; font-weight: 700; background-color: #ef4444; color: white; border: none; border-radius: 8px;">
+                            <i class="fa-solid fa-trash-can"></i> Xóa phương tiện
+                        </button>
+                        <button type="submit" class="btn-primary" id="btn-save-car" style="width: 200px; height: 40px; font-size: 13px;">
+                            <i class="fa-solid fa-floppy-disk"></i> Cập nhật thông tin
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- TAB 2: EXPENSES -->
+        <div id="tab-expenses" class="tab-pane" span style="margin-top: -30px;">
+            <div class="expense-section" style="border-top: none; margin-top: 0; padding-top: 0;">
+                
+                <!-- Add Expense Inline Form -->
+                <div style="background: #f8fafc; padding: 15px 20px; border-radius: 12px; border: 1px solid #e2e8f0; margin: 10px 0 20px 0;">
+                    <h4 style="font-size: 13px; font-weight: 800; color: #475569; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-plus-circle"></i> THÊM GHI NHẬN MỚI
+                    </h4>
+                    <form id="add-expense-form" style="display: grid; grid-template-columns: 1fr 1fr 2fr 1fr auto; gap: 15px; align-items: start;">
+                        {% csrf_token %}
+                        <div class="form-group">
+                            <label style="font-size: 11px;">Thời gian</label>
+                            <input type="text" id="exp-date" name="date" placeholder="Chọn dải ngày..." required style="padding: 10px; height: 42px; background: white;">
+                        </div>
+                        <div class="form-group">
+                            <label style="font-size: 11px;">Loại hình</label>
+                            <select id="exp-type" name="type" style="padding: 10px; height: 42px;">
+                                <option value="Đổ xăng">Đổ xăng</option>
+                                <option value="Bảo trì">Bảo trì</option>
+                                <option value="Sửa chữa">Sửa chữa</option>
+                                <option value="Bảo hiểm">Bảo hiểm</option>
+                                <option value="Khác">Khác</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label style="font-size: 11px;">Nội dung chi tiết</label>
+                            <input type="text" id="exp-note" name="note" placeholder="Tên dịch vụ/phụ tùng..." style="padding: 10px; height: 42px;">
+                        </div>
+                        <div class="form-group">
+                            <label style="font-size: 11px;">Số tiền (đ)</label>
+                            <input type="text" id="exp-amount" name="amount" placeholder="0" required style="padding: 10px; height: 42px;">
+                        </div>
+                        <div class="form-group">
+                            <label style="font-size: 11px; visibility: hidden;">Thao tác</label>
+                            <button type="submit" class="btn-primary" style="height: 42px; padding: 0 20px; font-size: 13px; margin: 0;">
+                                Ghi nhận
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Expense Table -->
+                <table class="expense-table">
+                    <thead>
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Loại hình</th>
+                            <th>Nội dung chi tiết</th>
+                            <th style="text-align: right;">Số tiền chi</th>
+                            <th style="width: 50px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for expense in expenses %}
+                        <tr>
+                            <td>
+                                {{ expense.ngay_bao_tri|date:'d/m/Y' }}
+                                {% if expense.ngay_ket_thuc and expense.ngay_ket_thuc != expense.ngay_bao_tri %}
+                                    <span style="color: #94a3b8; margin: 0 4px;">-</span> {{ expense.ngay_ket_thuc|date:'d/m/Y' }}
+                                {% endif %}
+                            </td>
+                            <td><span class="car-badge-status" style="background:#f1f5f9; color:#475569; padding: 4px 10px;">{{ expense.loai_bao_tri }}</span></td>
+                            <td>{{ expense.noi_dung_chi_tiet|default_if_none:"" }}</td>
+                            <td style="text-align: right; font-weight: 700;">{{ expense.chi_phi|intcomma }} đ</td>
+                            <td style="text-align: center;">
+                                <i class="fa-solid fa-trash-can" style="color:#ef4444; cursor:pointer;" onclick="deleteExpense('{{ expense.ma_bao_tri }}')"></i>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:50px; font-weight:500;">Chưa có lịch sử chi phí cho xe này.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="expense-total-row">
+                            <td colspan="3" class="expense-total-label">TỔNG CỘNG CHI PHÍ:</td>
+                            <td class="expense-total-val" style="text-align: right;">{{ total_expense|default:0|intcomma }} đ</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const SAVE_URL = "{% url 'cars:save' %}";
+    const DELETE_CAR_URL = "{% url 'cars:car_delete' %}";
+    const EXPENSE_SAVE_URL = "{% url 'cars:expense_save' %}";
+    const EXPENSE_DELETE_URL = "{% url 'cars:expense_delete' %}";
+    const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    // Initialize Flatpickr for Maintenance Range
+    if (typeof flatpickr !== 'undefined') {
+        flatpickr("#exp-date", {
+            mode: "range",
+            rangeSeparator: " - ",
+            dateFormat: "Y-m-d",
+            altInput: true,
+            altFormat: "d/m/Y",
+            locale: "vn"
+        });
+    }
+
+    // Amount Formatter
+    const expAmount = document.getElementById('exp-amount');
+    if (expAmount) {
+        expAmount.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\./g, '').replace(/,/g, '').replace(/[^\d]/g, '');
+            if (value) {
+                e.target.value = new Intl.NumberFormat('vi-VN').format(value);
+            } else {
+                e.target.value = '';
+            }
+        });
+    }
+
+    const editCarPrice = document.getElementById('edit-car-price');
+    if (editCarPrice) {
+        // init format
+        let val = editCarPrice.value.replace(/\./g, '').replace(/,/g, '').replace(/[^\d]/g, '');
+        if (val) editCarPrice.value = new Intl.NumberFormat('vi-VN').format(val);
+
+        editCarPrice.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\./g, '').replace(/,/g, '').replace(/[^\d]/g, '');
+            if (value) {
+                e.target.value = new Intl.NumberFormat('vi-VN').format(value);
+            } else {
+                e.target.value = '';
+            }
+        });
+    }
+
+    // Active Tab Logic
+    const curUrl = new URL(window.location.href);
+    function switchPreviewTab(tabId, el) {
+        document.querySelectorAll('.preview-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        document.getElementById('tab-' + tabId).classList.add('active');
+    }
+
+    if (curUrl.searchParams.get('tab') === 'expenses') {
+        switchPreviewTab('expenses', document.querySelectorAll('.preview-tab')[1]);
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const brandSelect = document.getElementById('edit-car-brand');
+        const modelSelect = document.getElementById('edit-car-name');
+        const typeInput = document.getElementById('edit-car-type');
+        const seatsInput = document.getElementById('edit-car-seats');
+        const plateInput = document.getElementById('edit-car-plate');
+        const plateError = document.getElementById('plate-error');
+        const countryInput = document.getElementById('edit-car-country');
+        const form = document.getElementById('edit-car-form');
+        const plateRegex = /^\d{2}[A-Z]-\d{3}\.\d{2}$/;
+
+        const originalPlate = "{{ car.bien_so }}";
+        const hasContracts = {{ has_contracts|yesno:"true,false" }};
+
+        if (!hasContracts) {
+            plateInput.addEventListener('input', function() {
+                this.value = this.value.replace(/\s/g, '').toUpperCase();
+                const val = this.value;
+                if (val === '') {
+                    this.classList.add('input-error');
+                    plateError.textContent = 'Biển số xe không được để trống.';
+                    plateError.style.display = 'block';
+                } else if (!plateRegex.test(val)) {
+                    this.classList.add('input-error');
+                    plateError.textContent = 'Biển số xe không đúng định dạng (VD: 43A-123.45).';
+                    plateError.style.display = 'block';
+                } else {
+                    this.classList.remove('input-error');
+                    plateError.style.display = 'none';
+                }
+            });
+
+            plateInput.addEventListener('change', function() {
+                const plate = this.value.trim();
+                if (!plate || plate === originalPlate || !plateRegex.test(plate)) return;
+
+                fetch(`${CHECK_PLATE_URL}?bien_so=${encodeURIComponent(plate)}`)
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.exists) {
+                            plateInput.classList.add('input-error');
+                            plateError.textContent = 'Biển số xe đã tồn tại.';
+                            plateError.style.display = 'block';
+                        } else if (plateRegex.test(plateInput.value.trim())) {
+                            plateInput.classList.remove('input-error');
+                            plateError.style.display = 'none';
+                        }
+                    })
+                    .catch(err => console.error("Error checking plate:", err));
+            });
+        }
+
+        const G_STYLES = [
+            {% for kx in kieu_xe_list %}{id: "{{ kx.ma_kieu }}", name: "{{ kx.ten_kieu }}"},{% endfor %}
+        ];
+        function getStyleNameById(id) {
+            const st = G_STYLES.find(s => s.id === id);
+            return st ? st.name : "";
+        }
+
+        const G_COUNTRIES_BY_BRAND = {
+            {% for hx in hang_xe_list %}"{{ hx.ma_hang }}": "{{ hx.quoc_gia.ten_quoc_gia }}",{% endfor %}
+        };
+
+        // --- Custom Dropdown Library ---
+        function initCustomDropdown(dropdownId, hiddenInputId, onChangeCallback) {
+            const dropdown = document.getElementById(dropdownId);
+            const input = document.getElementById(hiddenInputId);
+            const toggle = dropdown.querySelector('.custom-dropdown-toggle');
+            const menu = dropdown.querySelector('.custom-dropdown-menu');
+            const items = dropdown.querySelectorAll('.custom-dropdown-item');
+
+            // Set initial toggle text from selected item
+            const initialSelected = dropdown.querySelector('.custom-dropdown-item.selected');
+            if (initialSelected) {
+                toggle.textContent = initialSelected.textContent;
+            }
+
+            toggle.addEventListener('click', function() {
+                // Close others
+                document.querySelectorAll('.custom-dropdown').forEach(d => {
+                    if (d.id !== dropdownId) d.classList.remove('active');
+                });
+                dropdown.classList.toggle('active');
+            });
+
+            items.forEach(item => {
+                item.addEventListener('click', function() {
+                    const val = this.dataset.value;
+                    const text = this.textContent;
+
+                    input.value = val;
+                    toggle.textContent = text;
+
+                    items.forEach(i => i.classList.remove('selected'));
+                    this.classList.add('selected');
+
+                    dropdown.classList.remove('active');
+                    
+                    // Reset errors
+                    input.classList.remove('input-error');
+                    dropdown.classList.remove('input-error');
+                    const err = dropdown.parentElement.querySelector('.error-msg');
+                    if (err) err.style.display = 'none';
+
+                    if (onChangeCallback) onChangeCallback(val, this);
+                });
+            });
+
+            // Close when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!dropdown.contains(e.target)) {
+                    dropdown.classList.remove('active');
+                }
+            });
+        }
+
+        // Cascade logic for Brand -> Model
+        function onBrandChange(selectedBrand) {
+            countryInput.value = G_COUNTRIES_BY_BRAND[selectedBrand] || '';
+            
+            // Update Model Dropdown Items
+            const modelDropdown = document.getElementById('model-custom-dropdown');
+            const modelToggle = modelDropdown.querySelector('.custom-dropdown-toggle');
+            const modelInput = document.getElementById('edit-car-name');
+            const modelItems = modelDropdown.querySelectorAll('.custom-dropdown-item');
+
+            // Reset Model selection IF the brand actually changed from initial
+            // In edit mode, we only reset if the user manually changes the brand
+            // Here we check if the call is from a user interaction
+            if (window.isInitializingEdit !== true) {
+                modelInput.value = "";
+                modelToggle.textContent = "-- Chọn Loại Xe --";
+                modelItems.forEach(i => i.classList.remove('selected'));
+            }
+
+            modelItems.forEach(item => {
+                const itemBrand = item.getAttribute('data-brand');
+                if (selectedBrand === "" || itemBrand === selectedBrand) {
+                    item.classList.remove('hidden');
+                } else {
+                    item.classList.add('hidden');
+                }
+            });
+
+            updateReadonlyFields();
+        }
+
+        function onModelChange(val, itemElement) {
+            if (itemElement && val !== "") {
+                seatsInput.value = itemElement.getAttribute('data-seats');
+            } else {
+                seatsInput.value = '';
+            }
+        }
+
+        function updateReadonlyFields() {
+            const modelInput = document.getElementById('edit-car-name');
+            const selectedVal = modelInput.value;
+            const modelDropdown = document.getElementById('model-custom-dropdown');
+            const selectedItem = Array.from(modelDropdown.querySelectorAll('.custom-dropdown-item')).find(i => i.dataset.value === selectedVal);
+            
+            if (selectedItem && selectedVal !== "") {
+                seatsInput.value = selectedItem.getAttribute('data-seats');
+            } else {
+                seatsInput.value = '';
+            }
+        }
+
+        // Initialize All Custom Dropdowns
+        window.isInitializingEdit = true;
+        initCustomDropdown('brand-custom-dropdown', 'edit-car-brand', onBrandChange);
+        initCustomDropdown('model-custom-dropdown', 'edit-car-name', onModelChange);
+        initCustomDropdown('year-custom-dropdown', 'edit-car-year');
+        initCustomDropdown('color-custom-dropdown', 'edit-car-color');
+        initCustomDropdown('style-custom-dropdown', 'edit-car-type');
+        initCustomDropdown('status-custom-dropdown', 'edit-car-status');
+        
+        // Initial cascade trigger to filter models on page load
+        const initialBrand = document.getElementById('edit-car-brand').value;
+        onBrandChange(initialBrand);
+        window.isInitializingEdit = false;
+        
+        // Price Formatting JS
+        const priceInput = document.getElementById('edit-car-price');
+        const priceError = document.getElementById('price-error');
+        if (priceInput) {
+            // Initial format
+            let initVal = priceInput.value.replace(/\./g, '').replace(/,/g, '').replace(/[^\d]/g, '');
+            if (initVal) {
+                priceInput.value = new Intl.NumberFormat('vi-VN').format(initVal);
+            }
+
+            priceInput.addEventListener('input', function(e) {
+                let valueRaw = e.target.value.replace(/\./g, '').replace(/,/g, '').replace(/[^\d]/g, '');
+                
+                // Chặn không cho nhập quá 7 chữ số
+                if (valueRaw.length > 7) {
+                    valueRaw = valueRaw.substring(0, 7);
+                }
+
+                const priceVal = parseInt(valueRaw);
+                
+                if (valueRaw === '') {
+                    priceInput.classList.add('input-error');
+                    priceError.textContent = 'Giá thuê ngày không được để trống';
+                    priceError.style.display = 'block';
+                } else if (isNaN(priceVal) || priceVal < 300000 || priceVal > 3000000) {
+                    priceInput.classList.add('input-error');
+                    priceError.textContent = 'Giá thuê từ 300k - 3 triệu';
+                    priceError.style.display = 'block';
+                } else {
+                    priceInput.classList.remove('input-error');
+                    priceError.style.display = 'none';
+                }
+                
+                // Format and update input value
+                if (valueRaw !== '') {
+                    e.target.value = new Intl.NumberFormat('vi-VN').format(valueRaw);
+                } else {
+                    e.target.value = '';
+                }
+            });
+            
+            // Block non-numeric characters on price (except during formatting)
+            priceInput.addEventListener('keydown', function(e) {
+                const forbiddenKeys = ['e', 'E', '+', '-', '.', ','];
+                if (forbiddenKeys.includes(e.key)) {
+                    e.preventDefault();
+                }
+            });
+        }
+
+        // Edit Car Save
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+
+            // Validation: Biển số đúng định dạng
+            const plateRegex = /^\d{2}[A-Z]-\d{3}\.\d{2}$/;
+            if (!plateRegex.test(data.bien_so)) {
+                alert("Biển số xe không đúng định dạng (VD: 43A-123.45)");
+                return;
+            }
+
+            // Client-side mandatory field check
+            if (!data.brand || !data.loai_xe || !data.bien_so || !data.nam_san_xuat || !data.mau_sac || !data.kieu_xe || !data.gia_thue_ngay) {
+                alert("Vui lòng nhập đầy đủ thông tin bắt buộc");
+                return;
+            }
+            
+            // Validation: Giá thuê
+            const priceClean = data.gia_thue_ngay.replace(/\./g, '');
+            const priceVal = parseInt(priceClean);
+            if (isNaN(priceVal) || priceVal < 300000 || priceVal > 3000000) {
+                alert("Giá thuê ngày phải từ 300k - 3 triệu VNĐ");
+                return;
+            }
+
+            // Validation: Năm sản xuất
+            const yearVal = parseInt(data.nam_san_xuat);
+            const yearStr = data.nam_san_xuat.toString();
+            if (isNaN(yearVal) || yearVal < 0 || yearStr.length !== 4) {
+                alert("Năm sản xuất không hợp lệ");
+                return;
+            }
+            
+            const btnSave = document.getElementById('btn-save-car');
+            btnSave.textContent = 'Đang lưu...';
+            btnSave.disabled = true;
+
+            fetch(SAVE_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF
+                },
+                body: JSON.stringify(data)
+            })
+            .then(r => r.json())
+            .then(res => {
+                if(res.success) {
+                    alert("Cập nhật thông tin xe thành công!");
+                    window.location.reload();
+                } else {
+                    alert(res.error || "Không thể lưu thông tin xe");
+                    btnSave.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Cập nhật thông tin';
+                    btnSave.disabled = false;
+                }
+            })
+            .catch(err => {
+                alert("Lỗi kết nối mạng!");
+                btnSave.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Cập nhật thông tin';
+                btnSave.disabled = false;
+            });
+        });
+
+        // Add Expense Save
+        const expForm = document.getElementById('add-expense-form');
+        expForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            let amountRaw = document.getElementById('exp-amount').value.replace(/\./g, '').replace(/,/g, '');
+
+            const payload = {
+                bien_so: '{{ car.bien_so }}',
+                date: document.getElementById('exp-date').value,
+                type: document.getElementById('exp-type').value,
+                note: document.getElementById('exp-note').value,
+                amount: amountRaw
+            };
+
+            fetch(EXPENSE_SAVE_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF
+                },
+                body: JSON.stringify(payload)
+            })
+            .then(r => r.json())
+            .then(res => {
+                if(res.success) {
+                    alert("Ghi nhận phí bảo trì thành công!");
+                    window.location.href = window.location.pathname + '?tab=expenses';
+                } else {
+                    alert(res.error || "Ghi nhận thất bại!");
+                }
+            });
+        });
+    });
+
+    // Delete Current Car
+    function deleteCurrentCar(bien_so) {
+        if (confirm('BẠN CÓ CHẮC CHẮN MUỐN XÓA HOÀN TOÀN XE NÀY KHÔNG?\nHành động này không thể hoàn tác.')) {
+            fetch(DELETE_CAR_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF
+                },
+                body: JSON.stringify({ bien_so: bien_so })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Đã xóa phương tiện thành công!');
+                    window.location.href = "{% url 'cars:list' %}";
+                } else {
+                    alert(data.error || 'Có lỗi xảy ra khi xóa xe!');
+                }
+            })
+            .catch(err => alert('Lỗi mạng!'));
+        }
+    }
+
+    // Delete Expense
+    function deleteExpense(expId) {
+        if (confirm('Bạn có chắc chắn muốn xóa ghi nhận chi phí này?')) {
+            fetch(EXPENSE_DELETE_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF
+                },
+                body: JSON.stringify({ id: expId })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.href = window.location.pathname + '?tab=expenses';
+                } else {
+                    alert(data.error || 'Có lỗi xảy ra khi xóa!');
+                }
+            });
+        }
+    }
+</script>
+{% endblock %}

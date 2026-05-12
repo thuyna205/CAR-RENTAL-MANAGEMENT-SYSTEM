@@ -1,0 +1,1106 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}Chi tiết Hợp Đồng - {{ hd.ma_hd }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/rentals.css' %}">
+<style>
+    #view-chi-tiet-hop-dong { margin-top: 20px; padding-bottom: 80px; }
+    .form-card {
+        background: white;
+        padding: 24px;
+        border-radius: 12px;
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+        border-top: 4px solid #e5e7eb;
+        margin-bottom: 25px;
+    }
+    .card-red { border-top-color: #ef4444; }
+    .card-blue { border-top-color: #2563eb; }
+    .card-green { border-top-color: #10b981; }
+    .card-yellow { border-top-color: #f59e0b; }
+    .card-cyan { border-top-color: #0891b2; }
+    
+    .card-title { font-size: 14px; font-weight: 800; margin-bottom: 20px; text-transform: uppercase; }
+    .text-red { color: #ef4444; }
+    .text-blue { color: #1d4ed8; }
+    .text-green { color: #047857; }
+    .text-orange { color: #b45309; }
+    
+    .form-label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 8px; }
+    .form-input {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        outline: none;
+        font-size: 14px;
+    }
+    .form-input:disabled { background: #f8fafc; color: #475569; cursor: not-allowed; }
+    
+    .summary-box { background: #f9fafb; padding: 20px; border-radius: 12px; margin-top: 5px; }
+    .summary-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    
+    /* Tab Styles */
+    .tab-container { display: flex; gap: 5px; border-bottom: 2px solid #e2e8f0; margin-bottom: 25px; }
+    .tab-item {
+        padding: 12px 20px; cursor: pointer; font-weight: 700; color: #64748b;
+        border-bottom: 3px solid transparent; transition: all 0.2s; font-size: 14px;
+        display: flex; align-items: center; gap: 8px;
+    }
+    .tab-item:hover { color: #2563eb; background: #f8fafc; }
+    .tab-item.active { color: #2563eb; border-bottom-color: #2563eb; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th { background: #f8fafc; padding: 12px; font-size: 11px; text-transform: uppercase; color: #64748b; text-align: left; }
+    .data-table td { padding: 12px; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+
+    .table-scroll-area { max-height: 400px; overflow-y: auto; border: 1px solid #f1f5f9; border-radius: 8px; }
+
+    /* Search Dropdown Styles */
+    .search-dropdown {
+        position: absolute; top: calc(100% + 5px); left: 0; right: 0; background: white;
+        border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        z-index: 9999; display: none; max-height: 300px; overflow-y: auto;
+        padding: 8px;
+    }
+    .search-dropdown.active { display: block; animation: slideDown 0.2s ease-out; }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    .search-item { 
+        padding: 12px 16px; cursor: pointer; display: flex; flex-direction: column; 
+        border-radius: 8px; transition: all 0.2s; margin-bottom: 2px;
+    }
+    .search-item:hover { background: #eff6ff; color: #2563eb; }
+    .search-item strong { font-size: 15px; font-weight: 700; color: #1e293b; margin-bottom: 2px; }
+    .search-item span { font-size: 13px; color: #64748b; font-weight: 500; }
+    .search-item:hover span { color: #2563eb; }
+
+    .search-container.active .chevron-icon { transform: rotate(180deg); }
+    .search-container.active .search-dropdown { display: block; }
+    /* Chevron style for search inputs */
+    .search-input-wrapper { position: relative; width: 100%; }
+    .search-input-wrapper input { padding-right: 40px; }
+    .search-input-wrapper .chevron-icon { 
+        position: absolute; right: 12px; top: 12px; color: #94a3b8; 
+        pointer-events: none; transition: transform 0.2s;
+    }
+    .search-container.active .chevron-icon { transform: rotate(180deg); }
+    
+    .status-badge { padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 13px; text-transform: uppercase; }
+    .status-active { background: #dcfce7; color: #16a34a; }
+    .status-overdue { background: #fee2e2; color: #dc2626; }
+    .status-done { background: #f1f5f9; color: #475569; }
+    .status-cancelled { background: #fef2f2; color: #ef4444; border: 1px solid #fee2e2; }
+    .status-yellow { background: #fef3c7; color: #d97706; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="view-chi-tiet-hop-dong" class="view-section active">
+    <!-- Header -->
+    <div class="view-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+        <div class="view-header-left" style="display: flex; align-items: center; gap: 15px;">
+            <a href="{% url 'rentals:list' %}" style="color: #64748b;"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2 class="section-title" style="margin: 0; font-size: 20px; font-weight: 800;">CHI TIẾT HỢP ĐỒNG: {{ hd.ma_hd }}</h2>
+            <span id="label-status" class="status-badge 
+                {% if hd.trang_thai == 'Đang thuê' %}status-active
+                {% elif hd.trang_thai == 'Quá hạn' %}status-overdue
+                {% elif hd.trang_thai == 'Đã hủy' %}status-cancelled
+                {% elif hd.trang_thai == 'Đặt trước' or hd.trang_thai == 'Chờ nhận xe' %}status-yellow
+                {% else %}status-done{% endif %}">
+                {{ hd.trang_thai|upper }}
+            </span>
+        </div>
+    </div>
+
+    <!-- Tabs Navigation -->
+    <div class="tab-container">
+        <div class="tab-item active" onclick="switchTab(event, 'tab-info')">
+            <i class="fa-solid fa-file-contract"></i> 1. THÔNG TIN HỢP ĐỒNG
+        </div>
+        <div class="tab-item" onclick="switchTab(event, 'tab-money')">
+            <i class="fa-solid fa-money-bill-transfer"></i> 2. GIAO DỊCH TÀI CHÍNH
+        </div>
+        <div class="tab-item" onclick="switchTab(event, 'tab-close')">
+            <i class="fa-solid fa-flag-checkered"></i> 3. TRẢ XE & QUYẾT TOÁN
+        </div>
+    </div>
+
+    <form id="form-contract-detail">
+        {% csrf_token %}
+        
+        <!-- TAB 1: THÔNG TIN HỢP ĐỒNG -->
+        <div id="tab-info" class="tab-content active">
+            <!-- TẦNG 1: THỜI GIAN THUÊ -->
+            <div class="form-card card-red">
+                <!-- Banner trạng thái chỉnh sửa -->
+                {% if hd.trang_thai == 'Đang thuê' %}
+                <div style="margin-bottom: 16px; padding: 10px 16px; background: #fef3c7; border-radius: 8px; border-left: 4px solid #f59e0b; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #92400e;">
+                    <i class="fa-solid fa-circle-info" style="color: #f59e0b;"></i>
+                    <span>Hợp đồng đang chạy &mdash; Chỉ được phép điều chỉnh <strong>Ngày kết thúc thuê (gia hạn)</strong>. Xe đang thuê không thể thay đổi.</span>
+                </div>
+                {% elif hd.trang_thai == 'Đã hoàn thành' %}
+                <div style="margin-bottom: 16px; padding: 10px 16px; background: #f1f5f9; border-radius: 8px; border-left: 4px solid #94a3b8; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #475569;">
+                    <i class="fa-solid fa-lock" style="color: #94a3b8;"></i>
+                    <span>Hợp đồng đã hoàn thành &mdash; Không được phép chỉnh sửa bất kỳ thông tin nào.</span>
+                </div>
+                {% else %}
+                <div style="margin-bottom: 16px; padding: 10px 16px; background: #f0fdf4; border-radius: 8px; border-left: 4px solid #10b981; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #065f46;">
+                    <i class="fa-solid fa-pen-to-square" style="color: #10b981;"></i>
+                    <span>Hợp đồng đang chờ &mdash; Có thể chỉnh sửa toàn bộ: thời gian, xe, khách hàng.</span>
+                </div>
+                {% endif %}
+
+                <h3 class="card-title text-red"><i class="fa-solid fa-clock"></i> THỚI GIAN THUÊ</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+                    <div class="form-group">
+                        <label class="form-label">Ngày lập hợp đồng:</label>
+                        <input type="text" class="form-input" value="{{ hd.ngay_lap|date:'d/m/Y' }}" disabled style="background: #f1f5f9; color: #64748b; font-weight: 700;">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Nhận xe <span style="color:red">*</span></label>
+                        <div class="search-input-wrapper">
+                            <input type="text" id="d-start-date" class="form-input" 
+                                value="{{ hd.ngay_bat_dau|date:'d/m/Y' }}"
+                                data-date="{{ hd.ngay_bat_dau|date:'d/m/Y' }}"
+                                {% if hd.trang_thai == 'Đã hoàn thành' or hd.trang_thai == 'Đang thuê' %}disabled{% endif %}
+                                style="color: #2563eb; font-weight: 700; background: {% if hd.trang_thai == 'Đặt trước' %}#eff6ff{% else %}#f8fafc{% endif %}; cursor: {% if hd.trang_thai == 'Đặt trước' %}pointer{% else %}not-allowed{% endif %};">
+                            {% if hd.trang_thai == 'Đặt trước' %}
+                            <i class="fa-regular fa-calendar" onclick="openPicker('start')" style="position: absolute; right: 12px; top: 12px; color: #2563eb; cursor: pointer; z-index: 20;"></i>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Trả xe (Dự kiến) <span style="color:red">*</span></label>
+                        <div class="search-input-wrapper">
+                            <input type="text" id="d-end-date" class="form-input" 
+                                value="{{ hd.ngay_ket_thuc_du_kien|date:'d/m/Y' }}"
+                                data-date="{{ hd.ngay_ket_thuc_du_kien|date:'d/m/Y' }}"
+                                {% if hd.trang_thai == 'Đã hoàn thành' %}disabled{% endif %}
+                                style="color: #ef4444; font-weight: 700; background: {% if hd.trang_thai == 'Đã hoàn thành' %}#f8fafc{% else %}#fef2f2{% endif %}; cursor: {% if hd.trang_thai == 'Đã hoàn thành' %}not-allowed{% else %}pointer{% endif %};">
+                            {% if hd.trang_thai != 'Đã hoàn thành' %}
+                            <i class="fa-regular fa-calendar" onclick="openPicker('end')" style="position: absolute; right: 12px; top: 12px; color: #ef4444; cursor: pointer; z-index: 20;"></i>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top: 15px; text-align: right;">
+                    <span style="font-size: 13px; font-weight: 700; color: #64748b;">Tổng thời gian: <span id="d-duration-text" style="color: #ef4444;">{{ duration }} ngày</span></span>
+                </div>
+            </div>
+
+            <!-- TẦNG 2: THÔNG TIN KHÁCH HÀNG -->
+            <div class="form-card card-blue">
+                <h3 class="card-title text-blue"><i class="fa-solid fa-user"></i> THÔNG TIN KHÁCH HÀNG</h3>
+                {% if hd.trang_thai == 'Đặt trước' %}
+                <div class="search-container" id="customer-search-container" style="margin-bottom: 20px;">
+                    <label class="form-label">Chọn khách hàng (Tìm theo tên hoặc SĐT):</label>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <div class="search-input-wrapper">
+                            <input type="text" id="customer-search-input" class="form-input" placeholder="Nhập tên hoặc SĐT để tìm..." 
+                                oninput="handleSearchInput('customer', this.value, 'customer-dropdown')"
+                                onfocus="handleSearchInput('customer', this.value, 'customer-dropdown')"
+                                onclick="handleSearchInput('customer', this.value, 'customer-dropdown')">
+                            <i class="fa-solid fa-chevron-down chevron-icon"></i>
+                        </div>
+                        <button id="btn-clear-customer-detail" class="btn-action-delete" type="button" onclick="clearCustomer()" style="display: none; height: 42px; width: 42px; border: none; background: #fee2e2; color: #ef4444; border-radius: 8px; flex-shrink: 0;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div id="customer-dropdown" class="search-dropdown"></div>
+                    <input type="hidden" name="customer_id" id="selected-customer-id" value="{{ hd.khach_hang.ma_kh }}">
+                </div>
+                {% endif %}
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label class="form-label">Họ tên:</label>
+                        <input type="text" id="display-name" class="form-input" value="{{ hd.khach_hang.ho_ten }}" disabled style="font-weight: 800; color: #1e293b;">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Số điện thoại:</label>
+                        <input type="text" id="display-phone" class="form-input" value="{{ hd.khach_hang.so_dien_thoai }}" disabled style="font-weight: 700;">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Số CCCD:</label>
+                        <input type="text" id="display-cccd" class="form-input" value="{{ hd.khach_hang.cccd }}" disabled>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TẦNG 3: DANH SÁCH XE THUÊ -->
+            <div class="form-card card-green">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h3 class="card-title text-green" style="margin: 0;"><i class="fa-solid fa-car-side"></i> DANH SÁCH XE THUÊ</h3>
+                    {% if hd.trang_thai == 'Đặt trước' %}
+                    <div class="search-container" id="car-search-wrapper" style="width: 350px;">
+                        <label class="form-label">Tìm xe (Tên / Biển số):</label>
+                        <div class="search-input-wrapper">
+                            <input type="text" id="car-search-input-detail" class="form-input" placeholder="--chọn xe--" 
+                                oninput="handleSearchInput('car', this.value, 'car-dropdown')"
+                                onfocus="handleSearchInput('car', this.value, 'car-dropdown')"
+                                onclick="handleSearchInput('car', this.value, 'car-dropdown')">
+                            <i class="fa-solid fa-chevron-down chevron-icon"></i>
+                        </div>
+                        <div id="car-dropdown" class="search-dropdown"></div>
+                    </div>
+                    {% elif hd.trang_thai == 'Đang thuê' %}
+                    <span style="font-size: 12px; color: #f59e0b; font-weight: 600; background: #fef3c7; padding: 6px 12px; border-radius: 6px;">
+                        <i class="fa-solid fa-lock"></i> Không thể thay đổi xe khi đang thuê
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="table-scroll-area">
+                    <table class="data-table">
+                        <thead style="position: sticky; top: 0; z-index: 10; background: #f8fafc;">
+                            <tr>
+                                <th style="width: 300px;">TÊN XE</th>
+                                <th>BIỂN SỐ</th>
+                                <th style="text-align: right;">GIÁ THUÊ / NGÀY</th>
+                                <th style="text-align: center; width: 80px;">XOÁ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="selected-cars-list-body">
+                            {% for detail in hd.chitiethopdong_set.all %}
+                            <tr class="car-item-row" data-plate="{{ detail.xe.bien_so }}">
+                                <td style="font-weight: 600;">{{ detail.xe.loai_xe.hang_xe.ten_hang }} {{ detail.xe.loai_xe.ten_loai }}</td>
+                                <td>{{ detail.xe.bien_so }}</td>
+                                <td style="text-align: right; font-weight: 700; color: #047857;">{{ detail.xe.gia_thue_ngay|intcomma }} đ</td>
+                                <td style="text-align: center;">
+                                    {% if hd.trang_thai == 'Đặt trước' %}
+                                    <button type="button" class="btn-action-delete" onclick="removeCar('{{ detail.xe.bien_so }}')" style="color: #ef4444; border: none; background: none; cursor: pointer;">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                    {% else %}
+                                    <i class="fa-solid fa-lock" style="color: #94a3b8;"></i>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="summary-box" style="margin-top: 20px; display: flex; justify-content: flex-end; align-items: center; gap: 15px;">
+                    <span style="font-weight: 700; color: #374151; font-size: 15px;">TỔNG TIỀN THUÊ (Dự kiến):</span>
+                    <span style="font-weight: 900; color: #0d9488; font-size: 20px;"><span id="display-total-price">{{ hd.tong_tien_thue|intcomma }}</span> đ</span>
+                    <input type="hidden" id="d-total" value="{{ hd.tong_tien_thue|floatformat:0 }}">
+                </div>
+            </div>
+
+            <!-- NHẬT KÝ HỆ THỐNG -->
+            <div class="form-card card-cyan">
+                <h3 class="card-title text-cyan" style="font-size: 12px; margin-bottom: 10px;"><i class="fa-solid fa-history"></i> NHẬT KÝ CHỈNH SỬA</h3>
+                <div class="table-scroll-area" style="max-height: 250px;">
+                    <table class="data-table">
+                        <thead><tr><th>Thời gian</th><th>Nội dung thay đổi</th><th style="text-align: right;">Chênh lệch</th></tr></thead>
+                        <tbody>
+                            {% for log in history %}
+                            <tr>
+                                <td style="color: #64748b;">{{ log.ngay_thay_doi|date:'d/m/Y H:i' }}</td>
+                                <td>{{ log.noi_dung }}</td>
+                                <td style="text-align: right; font-weight: 700; color: {% if log.tien_chenh_lech > 0 %}#ef4444{% elif log.tien_chenh_lech < 0 %}#10b981{% else %}#64748b{% endif %};">
+                                    {% if log.tien_chenh_lech > 0 %}+{% endif %}{{ log.tien_chenh_lech|intcomma }} đ
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" style="text-align: center; color: #94a3b8; font-style: italic;">Chưa có lịch sử thay đổi.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {% if hd.trang_thai != 'Đã hoàn thành' and hd.trang_thai != 'Đã hủy' %}
+            <div style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
+                {% if hd.trang_thai == 'Đặt trước' or hd.trang_thai == 'Chờ nhận xe' %}
+                <button type="button" class="btn-primary" style="background: #ef4444; padding: 12px 25px; font-weight: 700; border: none; border-radius: 12px; color: white; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.4);" onclick="submitAction('cancel')">
+                    <i class="fa-solid fa-trash-can"></i> XÓA HỢP ĐỒNG
+                </button>
+                {% endif %}
+                <button type="button" class="btn-primary" style="background: #008767; padding: 12px 40px; font-weight: 800; border: none; border-radius: 12px; color: white; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(0, 135, 103, 0.4);" onclick="submitAction('save')">
+                    <i class="fa-solid fa-save"></i> LƯU
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- TAB 2: DÒNG TIỀN & GIAO DỊCH -->
+        <div id="tab-money" class="tab-content">
+            <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 25px;">
+                <!-- FINANCE SUMMARY -->
+                <div class="form-card card-yellow">
+                    <h3 class="card-title text-orange"><i class="fa-solid fa-calculator"></i> TÓM TẮT TÀI CHÍNH</h3>
+                    <div class="summary-box">
+                        <div class="summary-row">
+                            <span style="font-weight: 600;">Tổng tiền thuê:</span>
+                            <span id="summary-total-price" style="font-weight: 800;">{{ hd.tong_tien_thue|intcomma }} đ</span>
+                        </div>
+                        <div class="summary-row" style="color: #1d4ed8;">
+                            <span style="font-weight: 700;">Tổng đã thu:</span>
+                            <span id="label-prepaid" style="font-weight: 800;">{{ hd.tien_tra_truoc|intcomma }} đ</span>
+                        </div>
+                        <hr style="border: none; border-top: 1px dashed #cbd5e1; margin: 15px 0;">
+                        <div id="balance-status" style="text-align: right; font-weight: 800; font-size: 15px;">
+                            <!-- Calculated via JS -->
+                        </div>
+                    </div>
+                    {% if hd.trang_thai != 'Đã hoàn thành' %}
+                    <button type="button" class="btn-primary" style="width: 100%; background: #2563eb; height: 50px; font-weight: 800; border: none; border-radius: 10px; color: white; cursor: pointer; margin-top: 20px;" onclick="openModal('modal-add-transaction')">
+                        <i class="fa-solid fa-plus-circle"></i> THÊM GIAO DỊCH MỚI
+                    </button>
+                    {% endif %}
+                </div>
+
+                <!-- TRANSACTION LIST -->
+                <div class="form-card card-cyan">
+                    <h3 class="card-title text-cyan"><i class="fa-solid fa-money-bill-transfer"></i> LỊCH SỬ THU / CHI</h3>
+                    <div class="table-scroll-area" style="max-height: 400px;">
+                        <table class="data-table">
+                            <thead style="position: sticky; top: 0; z-index: 10; background: #f8fafc;">
+                                <tr>
+                                    <th>Ngày GD</th>
+                                    <th>Loại</th>
+                                    <th style="text-align: right;">Số tiền</th>
+                                    <th style="text-align: center; width: 60px;">Xóa</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for gd in transactions %}
+                                <tr>
+                                    <td style="color: #64748b;">{{ gd.ngay_gd|date:'d/m/Y' }}</td>
+                                    <td><span style="font-weight: 700; color: {% if gd.loai_gd == 'Hoàn trả' %}#ef4444{% else %}#0d9488{% endif %};">{{ gd.loai_gd }}</span></td>
+                                    <td style="text-align: right; font-weight: 800;">{{ gd.so_tien|intcomma }} đ</td>
+                                    <td style="text-align: center;">
+                                        {% if hd.trang_thai != 'Đã hoàn thành' %}
+                                        <button type="button" onclick="deleteTransaction('{{ gd.id }}')" style="color: #ef4444; border: none; background: none; cursor: pointer;">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                        </button>
+                                        {% else %}
+                                        <i class="fa-solid fa-lock" style="color: #94a3b8;"></i>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="3" style="text-align: center; color: #94a3b8; font-style: italic; padding: 40px;">Chưa có giao dịch.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: TRẢ XE & QUYẾT TOÁN -->
+        <div id="tab-close" class="tab-content">
+            {% if hd.trang_thai == 'Đã hoàn thành' %}
+            <div class="form-card card-green" style="text-align: center; padding: 60px;">
+                <i class="fa-solid fa-circle-check" style="font-size: 60px; color: #10b981; margin-bottom: 20px;"></i>
+                <h2 style="font-weight: 800; color: #065f46;">HỢP ĐỒNG ĐÃ HOÀN TẤT</h2>
+                <p style="color: #64748b;">Mọi thủ tục trả xe và quyết toán tài chính đã được thực hiện xong.</p>
+                
+                {% if phieu_tra %}
+                <div class="summary-box" style="width: 400px; margin: 30px auto; text-align: left;">
+                    <div class="summary-row"><span>Phạt/Phụ phí:</span><span>{{ phieu_tra.phat_qua_han|add:phieu_tra.phu_phi_khac|intcomma }} đ</span></div>
+                    <div class="summary-row" style="font-weight: 800; border-top: 1px solid #ddd; padding-top: 10px;">
+                        <span>Kết quả quyết toán:</span>
+                        <span style="color: {% if phieu_tra.khach_tra_them > 0 %}#ef4444{% else %}#10b981{% endif %};">
+                            {% if phieu_tra.khach_tra_them > 0 %}Thu thêm: {{ phieu_tra.khach_tra_them|intcomma }}{% else %}Trả lại: {{ phieu_tra.tien_tra_lai_khach|intcomma }}{% endif %} đ
+                        </span>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% else %}
+            <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 25px;">
+                <div class="form-card card-red">
+                    <h3 class="card-title text-red"><i class="fa-solid fa-file-invoice-dollar"></i> NHẬP THÔNG TIN QUYẾT TOÁN</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                        <div class="form-group" style="grid-column: span 2;">
+                            <label class="form-label">Ngày thực tế trả xe <span style="color:red">*</span></label>
+                            <div class="input-with-icon" style="position: relative;">
+                                <input type="text" id="return-actual-date" class="form-input" 
+                                    value="{{ today|date:'d/m/Y' }}"
+                                    style="font-weight: 700; color: #2563eb; background: #eff6ff; cursor: pointer;">
+                                <i class="fa-regular fa-calendar" style="position: absolute; right: 12px; top: 12px; color: #2563eb; cursor: pointer;"></i>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Phạt quá hạn:</label>
+                            <input type="text" id="return-late-fee" class="form-input currency-input" placeholder="0">
+                            <div class="limit-warning" style="display:none; color:#ef4444; font-size:11px; margin-top:4px; font-weight:600;">
+                                <i class="fa-solid fa-circle-exclamation"></i> Số tiền tối đa 8 số
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Phụ phí khác (Hư hại/Xăng...):</label>
+                            <input type="text" id="return-other-fee" class="form-input currency-input" placeholder="0">
+                            <div class="limit-warning" style="display:none; color:#ef4444; font-size:11px; margin-top:4px; font-weight:600;">
+                                <i class="fa-solid fa-circle-exclamation"></i> Số tiền tối đa 8 số
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Ghi chú tình trạng xe lúc trả:</label>
+                        <textarea id="return-note" class="form-input" style="height: 100px;" placeholder="Ví dụ: Xe dơ, trầy nhẹ cản trước..."></textarea>
+                    </div>
+                </div>
+
+                <div class="form-card card-cyan">
+                    <h3 class="card-title text-cyan"><i class="fa-solid fa-calculator"></i> TỔNG KẾT QUYẾT TOÁN</h3>
+                    <div id="return-calc-summary" class="summary-box" style="border-left: 5px solid #64748b;">
+                        <div class="summary-row"><span>Tiền thuê:</span><span id="calc-rem-rent" style="font-weight: 700;">0 đ</span></div>
+                        <div class="summary-row"><span>Các loại phí phát sinh:</span><span id="calc-fees" style="font-weight: 700;">0 đ</span></div>
+                        <div class="summary-row" style="color: #1d4ed8;"><span>Tổng đã thu trước:</span><span style="font-weight: 700;">{{ hd.tien_tra_truoc|intcomma }} đ</span></div>
+                        <div style="display: flex; justify-content: space-between; border-top: 1px dashed #cbd5e1; padding-top: 12px; margin-top: 10px; font-weight: 900; font-size: 18px;">
+                            <span>KẾT QUẢ QUYẾT TOÁN:</span>
+                            <span id="calc-final-balance">0 đ</span>
+                        </div>
+                    </div>
+                    <p style="font-size: 12px; color: #64748b; margin-top: 15px; font-style: italic;">
+                        * Lưu ý: Khi nhấn xác nhận, hợp đồng sẽ được đóng và xe sẽ chuyển về trạng thái Sẵn sàng.
+                    </p>
+                    
+                    <div style="margin-top: 25px; text-align: right;">
+                        <button type="button" class="btn-primary" style="background: #10b981; padding: 15px 40px; font-weight: 900; border: none; border-radius: 12px; color: white; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.4);" onclick="submitAction('return')">
+                            <i class="fa-solid fa-check-double"></i> XÁC NHẬN TRẢ XE & ĐÓNG HĐ
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<!-- Modal: Add Transaction -->
+<div id="modal-add-transaction" class="modal-overlay" onclick="closeModalOnOutside(event, 'modal-add-transaction')">
+    <div class="modal-box">
+        <h3 class="modal-title" style="color: #2563eb; margin-bottom: 20px;"><i class="fa-solid fa-plus-circle"></i> GHI NHẬN GIAO DỊCH MỚI</h3>
+        
+        <div class="form-group" style="margin-bottom: 20px;">
+            <label class="form-label">Loại giao dịch:</label>
+            <select id="new-gd-type" class="form-input" style="height: 45px; font-weight: 600;">
+                <option value="Thu thêm">Thu thêm tiền (Cọc/Ứng)</option>
+                <option value="Hoàn trả">Hoàn trả lại khách</option>
+            </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+            <div class="form-group">
+                <label class="form-label">Số tiền:</label>
+                <input type="text" id="new-gd-amount" class="form-input currency-input" placeholder="0" style="font-weight: 800; color: #2563eb; font-size: 16px;">
+                <div class="limit-warning" style="display:none; color:#ef4444; font-size:11px; margin-top:4px; font-weight:600;">
+                    <i class="fa-solid fa-circle-exclamation"></i> Số tiền tối đa 8 số
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Ngày giao dịch:</label>
+                <div class="input-with-icon">
+                    <input type="text" id="new-gd-date" class="form-input" style="font-weight: 600;">
+                    <i class="fa-regular fa-calendar" style="position: absolute; right: 12px; top: 12px; color: #64748b; cursor: pointer;"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-actions" style="margin-top: 20px;">
+            <button type="button" class="form-input" style="background: #f1f5f9; border: none; cursor: pointer; font-weight: 700; height: 50px;" onclick="closeModal('modal-add-transaction')">HỦY BỎ</button>
+            <button type="button" class="form-input" style="background: #2563eb; color: white; border: none; font-weight: 700; cursor: pointer; height: 50px;" onclick="saveTransaction()">XÁC NHẬN GIAO DỊCH</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const CSRF_TOKEN = '{{ csrf_token }}';
+    const API_URLS = {
+        SEARCH_CUSTOMERS: "{% url 'rentals:search_customers' %}",
+        SEARCH_CARS: "{% url 'rentals:search_cars' %}"
+    };
+    // Biến trạng thái được xác định từ server
+    const CONTRACT_STATUS = "{{ hd.trang_thai }}";
+    {% if hd.trang_thai == 'Đặt trước' %}
+    const CAN_EDIT_START = true;
+    const CAN_EDIT_END   = true;
+    const CAN_EDIT_CARS  = true;
+    {% elif hd.trang_thai == 'Đang thuê' %}
+    const CAN_EDIT_START = false;
+    const CAN_EDIT_END   = true;
+    const CAN_EDIT_CARS  = false;
+    {% else %}
+    const CAN_EDIT_START = false;
+    const CAN_EDIT_END   = false;
+    const CAN_EDIT_CARS  = false;
+    {% endif %}
+    // Ngày bị chặn (xe trong HĐ này đã được HĐ khác đặt)
+    const BLOCKED_RANGES = {{ blocked_ranges_json|safe }};
+
+    // Safety check for selectedCars
+    window.selectedCars = [
+        {% for d in hd.chitiethopdong_set.all %}
+        { 
+            id: "{{ d.xe.bien_so }}", 
+            plate: "{{ d.xe.bien_so }}", 
+            name: "{{ d.xe.loai_xe.hang_xe.ten_hang }} {{ d.xe.loai_xe.ten_loai }}", 
+            price: parseInt("{{ d.xe.gia_thue_ngay|default:'0' }}".replace(/\D/g, '')) || 0
+        },
+        {% endfor %}
+    ];
+
+    // Local function definitions that override or supplement common.js
+    window.calculateTotal = function() {
+        const sVal = document.getElementById('d-start-date').value;
+        const eVal = document.getElementById('d-end-date').value;
+        if (!sVal || !eVal) return;
+        
+        const dS = sVal.split('/');
+        const dE = eVal.split('/');
+        
+        const start = new Date(dS[2], dS[1]-1, dS[0]);
+        const end = new Date(dE[2], dE[1]-1, dE[0]);
+        
+        const diff = end - start;
+        const days = Math.ceil(diff / 86400000) || 1;
+        
+        if (days <= 0) {
+            alert('Ngày trả phải sau ngày nhận!');
+            return;
+        }
+
+        const durationEl = document.getElementById('d-duration-text');
+        if (durationEl) durationEl.innerText = days + ' ngày';
+        
+        const total = window.selectedCars.reduce((sum, c) => sum + parseInt(c.price), 0) * days;
+        const displayTotal = document.getElementById('display-total-price');
+        if (displayTotal) displayTotal.innerText = formatCurrency(total);
+        if (typeof updateBalanceDashboard === 'function') updateBalanceDashboard();
+    };
+
+    window.updateBalanceDashboard = function() {
+        const totalEl = document.getElementById('display-total-price');
+        if (!totalEl) return;
+        const total = parseCurrency(totalEl.innerText);
+        const paid = parseCurrency("{{ hd.tien_tra_truoc|floatformat:0 }}");
+        const diff = total - paid;
+        const el = document.getElementById('balance-status');
+        if (!el) return;
+        
+        if (diff > 0) el.innerHTML = `<span style="color:#ef4444;">KHÁCH CẦN TRẢ THÊM: ${formatCurrency(diff)} đ</span>`;
+        else if (diff < 0) el.innerHTML = `<span style="color:#10b981;">CẦN TRẢ LẠI KHÁCH: ${formatCurrency(Math.abs(diff))} đ</span>`;
+        else el.innerHTML = `<span style="color:#64748b;">ĐÃ TẤT TOÁN XONG</span>`;
+    };
+
+    window.handleSearchInput = function(type, query, dropdownId) {
+        const dd = document.getElementById(dropdownId);
+        if (!dd) return;
+
+        let url = (type === 'customer' ? API_URLS.SEARCH_CUSTOMERS : API_URLS.SEARCH_CARS)
+                  + `?q=${encodeURIComponent(query || '')}`;
+
+        if (type === 'car') {
+            const s = document.getElementById('d-start-date').value;
+            const e = document.getElementById('d-end-date').value;
+            if (!s || !e) {
+                renderDropdown(type, [], dropdownId, "⚠️ Chọn ngày thuê trước rồi tìm xe!");
+                return;
+            }
+            url += `&start=${formatDateForServer(s)}&end=${formatDateForServer(e)}`;
+        }
+
+        fetch(url)
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) renderDropdown(type, data.results, dropdownId);
+            })
+            .catch(() => renderDropdown(type, [], dropdownId, "❌ Lỗi kết nối"));
+    };
+
+    function renderDropdown(type, results, dropdownId, emptyMsg = "Không tìm thấy") {
+        const dd = document.getElementById(dropdownId);
+        if (!dd) return;
+        dd.innerHTML = '';
+        dd.classList.add('active');
+        
+        if (results.length === 0) {
+            const item = document.createElement('div');
+            item.style.padding = '10px';
+            item.style.color = '#94a3b8';
+            item.style.fontSize = '12px';
+            item.innerText = emptyMsg;
+            dd.appendChild(item);
+            return;
+        }
+
+        results.forEach(res => {
+            const item = document.createElement('div');
+            item.className = 'search-item';
+            if (type === 'customer') {
+                item.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+                        <strong style="font-size:13px; color:#1e293b;">${res.name}</strong>
+                        <span style="font-size:12px; color:#64748b; white-space:nowrap;">${res.phone}</span>
+                    </div>`;
+            } else {
+                item.innerHTML = `
+                    <strong style="font-size:13px; color:#1e293b;">${res.name} <span style="color:#64748b;font-weight:400;">${res.plate}</span></strong>
+                    <span style="font-size:12px; color:#059669; font-weight:600;">${formatCurrency(res.price)} đ/ngày</span>`;
+            }
+            item.onclick = () => {
+                if (type === 'customer') selectCustomer(res);
+                else selectCar(res);
+                dd.classList.remove('active');
+            };
+            dd.appendChild(item);
+        });
+    }
+
+    window.selectCustomer = function(c) {
+        document.getElementById('display-name').value = c.name;
+        document.getElementById('display-phone').value = c.phone;
+        document.getElementById('display-cccd').value = c.cccd;
+        document.getElementById('selected-customer-id').value = c.id;
+        document.getElementById('customer-search-input').value = c.name;
+    };
+
+    window.selectCar = function(c) {
+        if (window.selectedCars.some(car => car.plate === c.plate)) return alert('Xe đã chọn rồi!');
+        window.selectedCars.push({ id: c.plate, plate: c.plate, name: c.name, price: c.price });
+        renderSelectedCars();
+        calculateTotal();
+        document.getElementById('car-search-input-detail').value = "";
+    };
+
+    window.removeCar = function(plate) {
+        window.selectedCars = window.selectedCars.filter(c => c.plate !== plate);
+        renderSelectedCars();
+        calculateTotal();
+        updateCalendarFilters();
+    };
+
+    window.renderSelectedCars = function() {
+        const body = document.getElementById('selected-cars-list-body');
+        if (!body) return;
+        body.innerHTML = window.selectedCars.map(c => `
+            <tr>
+                <td style="font-weight:600;">${c.name}</td>
+                <td>${c.plate}</td>
+                <td style="text-align:right; font-weight:700; color:#0d9488;">${formatCurrency(c.price)} đ</td>
+                <td style="text-align:center;">
+                    {% if hd.trang_thai != 'Đã hoàn thành' %}
+                    <button type="button" onclick="removeCar('${c.plate}')" style="color:#ef4444; border:none; background:none; cursor:pointer;"><i class="fa-solid fa-trash"></i></button>
+                    {% endif %}
+                </td>
+            </tr>
+        `).join('');
+    };
+
+    function formatDateForServer(str) {
+        if (!str) return "";
+        const d = str.split('/');
+        return `${d[2]}-${d[1]}-${d[0]}`;
+    }
+
+    window.submitAction = function(action) {
+        const fd = new FormData();
+        fd.append('csrfmiddlewaretoken', CSRF_TOKEN);
+        fd.append('action', action);
+        
+        if (action === 'cancel') {
+            if (!confirm("CẢNH BÁO: Bạn có chắc chắn muốn XÓA VĨNH VIỄN hợp đồng này không?\nMọi dòng tiền liên quan sẽ bị xóa khỏi hệ thống tài chính.")) return;
+        }
+
+        if (action === 'save') {
+            if (window.selectedCars.length === 0) {
+                alert('Vui lòng chọn ít nhất một xe!');
+                return;
+            }
+            const startEl = document.getElementById('d-start-date');
+            const endEl   = document.getElementById('d-end-date');
+            const custEl  = document.getElementById('selected-customer-id');
+
+            fd.append('ngay_bat_dau', formatDateForServer(startEl ? startEl.value : ''));
+            fd.append('ngay_ket_thuc_du_kien', formatDateForServer(endEl ? endEl.value : ''));
+            if (custEl) fd.append('customer_id', custEl.value);
+            window.selectedCars.forEach(c => fd.append('cars', c.plate));
+
+        } else if (action === 'return') {
+            const lateVal  = parseCurrency(document.getElementById('return-late-fee').value);
+            const otherVal = parseCurrency(document.getElementById('return-other-fee').value);
+            const actualDate = document.getElementById('return-actual-date').value;
+            
+            // Calculate final settlement amounts to send to backend
+            const totalRent = parseCurrency(document.getElementById('calc-rem-rent').innerText);
+            const paid = parseCurrency("{{ hd.tien_tra_truoc|floatformat:0 }}");
+            const finalBalance = (totalRent + lateVal + otherVal) - paid;
+            
+            fd.append('late_fee',  lateVal);
+            fd.append('other_fee', otherVal);
+            fd.append('ngay_tra_thuc_te', formatDateForServer(actualDate));
+            fd.append('pay_more', finalBalance > 0 ? finalBalance : 0);
+            fd.append('return_back', finalBalance < 0 ? Math.abs(finalBalance) : 0);
+            fd.append('note', document.getElementById('return-note').value);
+        }
+
+        fetch(window.location.href, { method: 'POST', body: fd })
+        .then(r => r.json()).then(data => {
+            if (data.success) { 
+                alert(data.message); 
+                isFormDirty = false;
+                // Release navigation protection on success
+                window.onpopstate = null;
+                
+                if (action === 'cancel') {
+                    window.location.href = "{% url 'rentals:list' %}";
+                } else if (action === 'save') {
+                    window.location.reload();
+                } else {
+                    window.location.hash = (action === 'add_transaction' ? 'tab-money' : 'tab-close');
+                    window.location.reload();
+                }
+            }
+            else {
+                alert('Lỗi: ' + data.error);
+                // Release navigation protection on error to allow user to reach support if needed
+                window.onpopstate = null;
+            }
+        })
+        .catch(err => console.error('Fetch error:', err));
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        console.log("Detail Page Initializing...");
+        const startInput = document.getElementById('d-start-date');
+        const endInput = document.getElementById('d-end-date');
+        
+        // Đọc ngày từ DB, lưu lại trước khi flatpickr lấy quyền kiểm soát input
+        const startDefault = startInput ? (startInput.dataset.date || startInput.value) : null;
+        const endDefault   = endInput   ? (endInput.dataset.date   || endInput.value)   : null;
+        console.log("📅 Dates to restore:", startDefault, endDefault);
+
+        if (typeof flatpickr !== 'undefined') {
+            const vnLocale = (flatpickr.l10ns && flatpickr.l10ns.vn) ? flatpickr.l10ns.vn : 'default';
+
+            // Ngày lập hợp đồng — start date không được trước ngày này
+            const CONTRACT_CREATED = new Date("{{ hd.ngay_lap|date:'Y-m-d' }}");
+
+            // Shared: disable các ngày đã bị HĐ khác đặt xe + tô màu
+            const sharedDisable = [function(date) {
+                return BLOCKED_RANGES.some(r => {
+                    const from = new Date(r.from + 'T00:00:00');
+                    const to   = new Date(r.to   + 'T23:59:59');
+                    return date >= from && date <= to;
+                });
+            }];
+            const sharedDayCreate = function(dObj, dStr, fp, dayElem) {
+                const d = dayElem.dateObj;
+                const isBlocked = BLOCKED_RANGES.some(r => {
+                    const from = new Date(r.from + 'T00:00:00');
+                    const to   = new Date(r.to   + 'T23:59:59');
+                    return d >= from && d <= to;
+                });
+                if (isBlocked) {
+                    dayElem.style.background = '#fee2e2';
+                    dayElem.style.color = '#ef4444';
+                    dayElem.title = 'Ngày này xe đã được đặt bởi hợp đồng khác';
+                }
+            };
+
+            // Config riêng cho NGÀY NHẬN XE
+            // minDate = ngày lập hợp đồng (không được chọn trước ngày lập)
+            const cfgStart = {
+                enableTime: false,
+                dateFormat: "d/m/Y",
+                locale: vnLocale, clickOpens: true, allowInput: false,
+                minDate: CONTRACT_CREATED,
+                onDayCreate: sharedDayCreate,
+                onChange: function(selectedDates, dateStr) {
+                    calculateTotal();
+                    // Cập nhật minDate của fpEnd = start + 1 ngày (tính theo phút)
+                    if (selectedDates.length > 0 && window.fpEnd) {
+                        const minEnd = new Date(selectedDates[0]);
+                        minEnd.setDate(minEnd.getDate() + 1);
+                        window.fpEnd.set('minDate', minEnd);
+                    }
+                }
+            };
+
+            // Config riêng cho NGÀY TRẢ XE
+            // minDate = ngày nhận xe + 1 ngày (set động sau khi fpStart init)
+            const cfgEnd = {
+                enableTime: false,
+                dateFormat: "d/m/Y",
+                locale: vnLocale, clickOpens: true, allowInput: false,
+                onDayCreate: sharedDayCreate,
+                onChange: calculateTotal
+            };
+
+            // Chỉ init flatpickr trên input không bị disabled
+            if (CAN_EDIT_START && startInput && !startInput.disabled) {
+                try {
+                    startInput.value = '';
+                    window.fpStart = flatpickr("#d-start-date", cfgStart);
+                    if (startDefault) window.fpStart.setDate(startDefault, false, "d/m/Y");
+                    console.log("✅ fpStart OK:", window.fpStart.selectedDates);
+                } catch(e) {
+                    if (startInput && startDefault) startInput.value = startDefault;
+                    console.error("❌ fpStart error:", e);
+                }
+            } else if (startInput && startDefault) {
+                startInput.value = startDefault;
+            }
+
+            if (CAN_EDIT_END && endInput && !endInput.disabled) {
+                try {
+                    endInput.value = '';
+                    window.fpEnd = flatpickr("#d-end-date", cfgEnd);
+                    if (endDefault) window.fpEnd.setDate(endDefault, false, "d/m/Y");
+                    // Set minDate ban đầu = start date hiện tại + 1 ngày
+                    if (window.fpStart && window.fpStart.selectedDates.length > 0) {
+                        const minEnd = new Date(window.fpStart.selectedDates[0]);
+                        minEnd.setDate(minEnd.getDate() + 1);
+                        window.fpEnd.set('minDate', minEnd);
+                    }
+                    console.log("✅ fpEnd OK:", window.fpEnd.selectedDates);
+                } catch(e) {
+                    if (endInput && endDefault) endInput.value = endDefault;
+                    console.error("❌ fpEnd error:", e);
+                }
+            } else if (endInput && endDefault) {
+                endInput.value = endDefault;
+            }
+        } else {
+            console.error("❌ Flatpickr library not loaded!");
+            // Fallback: khôi phục giá trị hiển thị
+            if (startInput && startDefault) startInput.value = startDefault;
+            if (endInput && endDefault)     endInput.value   = endDefault;
+        }
+        
+        document.addEventListener('click', e => {
+            if (!e.target.closest('.search-container')) {
+                document.querySelectorAll('.search-dropdown').forEach(d => d.classList.remove('active'));
+            }
+        });
+
+        const currs = document.querySelectorAll('.currency-input');
+        currs.forEach(i => {
+            i.oninput = (e) => {
+                let v = e.target.value.replace(/[^\d]/g, '');
+                
+                // Limit to 8 digits
+                const warningEl = e.target.parentElement.querySelector('.limit-warning');
+                if (v.length > 8) {
+                    v = v.slice(0, 8);
+                    if (warningEl) warningEl.style.display = 'block';
+                    e.target.style.borderColor = '#ef4444';
+                } else {
+                    if (warningEl) warningEl.style.display = 'none';
+                    e.target.style.borderColor = '';
+                }
+
+                e.target.value = v ? formatCurrency(v) : '';
+                if (e.target.id.startsWith('return-')) {
+                    if (typeof calculateReturn === 'function') calculateReturn();
+                }
+            };
+        });
+
+        window.updateBalanceDashboard();
+
+        // Initialize Flatpickr for transaction modal
+        if (typeof flatpickr !== 'undefined' && document.getElementById('new-gd-date')) {
+            flatpickr("#new-gd-date", {
+                enableTime: false,
+                dateFormat: "d/m/Y",
+                defaultDate: "{{ today|date:'d/m/Y' }}",
+                minDate: "{{ hd.ngay_bat_dau|date:'d/m/Y' }}",
+                maxDate: "{{ today|date:'d/m/Y' }}",
+                locale: (flatpickr.l10ns && flatpickr.l10ns.vn) ? flatpickr.l10ns.vn : 'default'
+            });
+        }
+        
+        // Initialize Flatpickr for actual return date
+        if (typeof flatpickr !== 'undefined' && document.getElementById('return-actual-date')) {
+            flatpickr("#return-actual-date", {
+                enableTime: false,
+                dateFormat: "d/m/Y",
+                defaultDate: "{{ today|date:'d/m/Y' }}",
+                minDate: "{{ hd.ngay_bat_dau|date:'d/m/Y' }}",
+                maxDate: "{{ today|date:'d/m/Y' }}",
+                locale: (flatpickr.l10ns && flatpickr.l10ns.vn) ? flatpickr.l10ns.vn : 'default',
+                onChange: function() {
+                    if (typeof calculateReturn === 'function') calculateReturn();
+                }
+            });
+        }
+
+        console.log("Detail Page Ready!");
+        
+        // Auto-switch tab if hash exists (e.g. #tab-money)
+        if (window.location.hash) {
+            const hashId = window.location.hash.substring(1);
+            if (document.getElementById(hashId)) {
+                switchTab(null, hashId);
+            }
+        }
+    });
+
+    // --- MODAL UTILS ---
+    window.openModal = function(id) {
+        const m = document.getElementById(id);
+        if (m) {
+            m.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+    };
+
+    window.closeModal = function(id) {
+        const m = document.getElementById(id);
+        if (m) {
+            m.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+    };
+
+    window.closeModalOnOutside = function(e, id) {
+        if (e.target.id === id) closeModal(id);
+    };
+
+    // --- TRANSACTION LOGIC ---
+    window.saveTransaction = function() {
+        const type = document.getElementById('new-gd-type').value;
+        const amountStr = document.getElementById('new-gd-amount').value;
+        const dateStr = document.getElementById('new-gd-date').value;
+
+        if (!amountStr || amountStr === '0') return alert('Vui lòng nhập số tiền giao dịch!');
+
+        const fd = new FormData();
+        fd.append('csrfmiddlewaretoken', CSRF_TOKEN);
+        fd.append('action', 'add_transaction');
+        fd.append('loai_gd', type);
+        fd.append('so_tien', parseCurrency(amountStr));
+        fd.append('ngay_gd', formatDateForServer(dateStr));
+
+        fetch(window.location.href, { method: 'POST', body: fd })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    isFormDirty = false; // Reset flag to avoid navigation warning
+                    window.location.hash = 'tab-money';
+                    window.location.reload();
+                } else {
+                    alert('Lỗi: ' + data.error);
+                }
+            })
+            .catch(err => alert('Lỗi kết nối Server!'));
+    };
+    
+    window.deleteTransaction = function(gdId) {
+        if (!confirm('Bạn có chắc chắn muốn XÓA giao dịch này?\nSố tiền đã thu trước của hợp đồng sẽ được tính toán lại.')) return;
+        
+        const fd = new FormData();
+        fd.append('csrfmiddlewaretoken', CSRF_TOKEN);
+        fd.append('action', 'delete_transaction');
+        fd.append('gd_id', gdId);
+        
+        fetch(window.location.href, { method: 'POST', body: fd })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    window.location.hash = 'tab-money';
+                    window.location.reload();
+                } else {
+                    alert('Lỗi: ' + data.error);
+                }
+            })
+            .catch(err => alert('Lỗi kết nối Server!'));
+    };
+
+    // --- SETTLEMENT LOGIC ---
+    window.calculateReturn = function() {
+        // Recalculate rent based on actual return date
+        const sVal = "{{ hd.ngay_bat_dau|date:'d/m/Y' }}";
+        const eVal = document.getElementById('return-actual-date').value;
+        
+        const dS = sVal.split('/');
+        const dE = eVal.split('/');
+        const start = new Date(dS[2], dS[1]-1, dS[0]);
+        const end = new Date(dE[2], dE[1]-1, dE[0]);
+        
+        const diff = end - start;
+        const actualDays = Math.ceil(diff / 86400000) || 1;
+        
+        // Daily price total
+        const dailyTotal = window.selectedCars.reduce((sum, c) => sum + parseInt(c.price), 0);
+        const actualTotalRent = dailyTotal * actualDays;
+
+        const paid = parseCurrency("{{ hd.tien_tra_truoc|floatformat:0 }}");
+        const lateFee = parseCurrency(document.getElementById('return-late-fee').value);
+        const otherFee = parseCurrency(document.getElementById('return-other-fee').value);
+        
+        const totalFees = lateFee + otherFee;
+        const finalBalance = (actualTotalRent + totalFees) - paid;
+        
+        document.getElementById('calc-rem-rent').innerText = formatCurrency(actualTotalRent) + " đ";
+        document.getElementById('calc-fees').innerText = formatCurrency(totalFees) + " đ";
+        
+        const balanceEl = document.getElementById('calc-final-balance');
+        if (finalBalance > 0) {
+            balanceEl.innerHTML = `<span style="color:#ef4444;">KHÁCH CẦN TRẢ THÊM: ${formatCurrency(finalBalance)} đ</span>`;
+        } else if (finalBalance < 0) {
+            balanceEl.innerHTML = `<span style="color:#10b981;">CẦN TRẢ LẠI KHÁCH: ${formatCurrency(Math.abs(finalBalance))} đ</span>`;
+        } else {
+            balanceEl.innerHTML = `<span style="color:#64748b;">ĐÃ TẤT TOÁN XONG</span>`;
+        }
+    };
+
+    // --- DATA LOSS PROTECTION ---
+    let isFormDirty = false;
+
+    // Track changes in the main form
+    const mainForm = document.getElementById('form-contract-detail');
+    if (mainForm) {
+        mainForm.addEventListener('input', () => { isFormDirty = true; });
+    }
+
+    // Intercept internal tab switching
+    document.querySelectorAll('.tab-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+            if (isFormDirty) {
+                if (!confirm('Thông tin chỉnh sửa chưa được lưu. Rời khỏi Tab này có thể làm mất dữ liệu?')) {
+                    e.stopImmediatePropagation();
+                    e.preventDefault();
+                }
+            }
+        }, true);
+    });
+
+    // Intercept header back button and sidebar links
+    const navLinks = document.querySelectorAll('nav a, .view-header-left a');
+    navLinks.forEach(link => {
+        link.addEventListener('click', (e) => {
+            if (isFormDirty) {
+                if (!confirm('Thông tin chưa được lưu. Bạn có chắc chắn muốn rời khỏi trang này?')) {
+                    e.preventDefault();
+                }
+            }
+        });
+    });
+
+    // Browser level protection (F5, Close, Browser Back)
+    window.addEventListener('beforeunload', (e) => {
+        if (isFormDirty) {
+            e.preventDefault();
+            e.returnValue = ''; // Required for Chrome
+        }
+    });
+</script>
+{% endblock %}
